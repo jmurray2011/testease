@@ -1,7 +1,11 @@
 package record
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -30,6 +34,32 @@ const stampLayout = "20060102T150405"
 // opaque keys. A bare timestamp is a corpus defect.
 func RunID(scenario string, at time.Time) string {
 	return scenario + "-" + at.UTC().Format(stampLayout) + "Z"
+}
+
+// claimTries bounds how many seconds ClaimRunID moves on before giving up.
+const claimTries = 60
+
+// ClaimRunID names a fresh run and makes its record's folder under runsDir in
+// one step. An id is UTC seconds, so a second run of one scenario started in
+// the same second would otherwise append to the first run's record; a taken
+// folder moves the stamp on a second until one is free. The folder is made with
+// a single mkdir, so two processes cannot both claim it. A suffix, when given,
+// is joined to the id with a dash.
+func ClaimRunID(runsDir, scenario, suffix string, at time.Time) (string, error) {
+	for i := range claimTries {
+		id := RunID(scenario, at.Add(time.Duration(i)*time.Second))
+		if suffix != "" {
+			id += "-" + suffix
+		}
+		err := os.Mkdir(filepath.Join(runsDir, id), 0o755)
+		if err == nil {
+			return id, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", fmt.Errorf("claim record %s: %w", id, err)
+		}
+	}
+	return "", fmt.Errorf("no free run id for %s in the %d seconds from %s", scenario, claimTries, at.UTC().Format(time.RFC3339))
 }
 
 // StepSlug names a step from its sequence number and label: every

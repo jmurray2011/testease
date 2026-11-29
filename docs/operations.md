@@ -1,8 +1,9 @@
 # Running against real machines
 
-The `hello` example runs on a local Docker daemon. Everything here is about
-the rest: named fleets, machines that already exist, large media, bytes that
-must cross hosts, secrets, and applications you may only drive over HTTP.
+The `hello` example runs on a local Docker daemon. This page covers
+everything else: named groups of machines, machines that already exist, large
+media, copying files between hosts, secrets, and applications you can only
+reach over HTTP.
 
 ## Target catalogs
 
@@ -26,8 +27,8 @@ testease run upgrade --target-tag os:rhel9 --target-tag posture:fips-stig \
   --target-catalog targets.yaml
 ```
 
-Zero matches are refused. More than one match is also refused and every match
-is named; Testease never silently chooses the first machine. The selected name,
+If no target matches, or more than one does, the run is refused and every
+match is listed. Testease never picks one for you. The selected name,
 full tag set, selector, and catalog SHA-256 are recorded. Tags describe intended
 capability, while probes still measure what the target actually is.
 
@@ -259,7 +260,7 @@ The scenario named by the campaign must declare the `team` view when
 `render: team` is used; `testease campaign validate` checks that prerequisite
 before any hook or run starts.
 
-The hooks are executable files, not a second scenario language. Testease hashes
+Hooks are ordinary executable files. Testease hashes
 and snapshots them, captures their output and optional receipt, runs `doctor`,
 then performs each run and judgment sequentially, compares repetitions, and
 runs cleanup even after failure or interruption. `--keep` is the explicit
@@ -290,8 +291,8 @@ safe to tail while the work is active; the event stream is the status.
 The archive contains the campaign snapshot, child records and cited
 comparison, plus a manifest hashing every included file. The engineering
 preset removes personal filesystem prefixes, runner identity, private network
-locators and external-input source paths, and refuses secret-shaped assignments
-instead of quietly shipping them. The manifest names the sanitization rule
+locators and external-input source paths, and refuses to package anything that looks like a
+secret assignment. The manifest names the sanitization rule
 version. Packaging the same completed campaign twice produces the same archive
 bytes and SHA-256.
 
@@ -333,7 +334,8 @@ the target, and removes the temporary object immediately. The run records the
 input hash, not the signed URL or local path. Both inline and large-file paths
 create a missing destination directory before writing. A Windows target hash
 uses terminating PowerShell errors and retains one diagnostic line, so a
-missing or unreadable staged path cannot collapse into "zero digest lines."
+missing or unreadable staged path is reported as an error instead of an empty
+hash.
 
 For a static target, a declared input of at least 64 MiB with a SHA-256 may
 already be present at its destination (for example, an installer retained in a
@@ -459,9 +461,9 @@ workspace, and the desktop app shows it on a running record's live screen, in
 the Browser tab. Runs the desktop app starts have it on unless
 `TESTEASE_LIVE_BROWSER` is already set.
 
-The frames are a view, not evidence. They are written to the workspace, which is
-deleted when the step ends, and nothing copies them into the record. A suite
-that wants a picture kept still takes one and names it as an artifact. The hook
+The frames are only for watching. They are written to the workspace, which is
+deleted when the step ends, and they are not copied into the record. To keep a
+screenshot, take one in the suite and declare it as an artifact. The hook
 marks its screenshots internal, so they do not appear as steps in the suite's
 report or trace. They do still take a little time inside the page, so the record
 notes `drive.live_browser: on` among its measurement conditions.
@@ -525,5 +527,5 @@ New records distinguish two scenario identities. `hash_version: runtime-v2`
 names the hash over `scenario.yaml` and executable probe inputs, while
 `tree_hash` and `files` pin every file in the scenario checkout. Documentation
 or a `suite.sh` citation therefore changes complete-tree provenance without
-pretending that different measurement code executed. Older records have no
+implying that different measurement code ran. Older records have no
 hash-version field and retain the original all-files hash semantics.

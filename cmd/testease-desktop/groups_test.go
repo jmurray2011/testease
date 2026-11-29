@@ -340,7 +340,7 @@ func TestSelectingAnActivityShowsItsLogAndOffersItsRun(t *testing.T) {
 
 	// The campaign names run 2's log outside itself. It is not followed.
 	v.selectActivity(3)
-	if got := v.log.Text(); !strings.Contains(got, "not followed") {
+	if got := v.log.Text(); !strings.Contains(got, "not shown") {
 		t.Errorf("log outside the campaign = %q", got)
 	}
 }

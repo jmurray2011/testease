@@ -1,6 +1,6 @@
 # Contributing
 
-Run the full gate before opening a change:
+Run all checks before opening a change:
 
 ```text
 make validate

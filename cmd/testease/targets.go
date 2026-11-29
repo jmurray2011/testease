@@ -17,11 +17,10 @@ import (
 func targetsCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "targets",
-		Short: "the targets standing right now, and how to get onto them",
-		Long: "A run that did not finish cleanly leaves its targets up, because a half-mutated\n" +
-			"box answers questions the record does not. This says what is there and prints\n" +
-			"the command that opens a shell on each.\n\n" +
-			"Whether one is safe to remove is a different question, and testease reap has it.",
+		Short: "list targets that are still running, and how to connect to them",
+		Long: "A run that fails leaves its targets running so you can inspect them. This lists\n" +
+			"them and prints the command that opens a shell on each.\n\n" +
+			"To remove them, use testease reap.",
 		Args: cobra.NoArgs,
 		RunE: doTargets,
 	}

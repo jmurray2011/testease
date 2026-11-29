@@ -85,9 +85,9 @@ many scenarios run together; each keeps its own run record. See
 
 ## What is in a record
 
-A record is a directory. `events.jsonl` is the evidence - append-only, never
-rewritten, one JSON object per line. Everything else is derived from it and can
-be thrown away:
+A record is a directory. `events.jsonl` holds the results: one JSON object per
+line, only ever appended to. Everything else is built from it and can be
+deleted and rebuilt:
 
     events.jsonl     the record itself
     run.json         a cache of it, rebuildable with `render --view meta`
@@ -96,8 +96,9 @@ be thrown away:
     verdicts/        what a judge concluded, written once per judge@version
     cells/           for a census, one record per cell, same shape
 
-Repairs are read-time and reported. A damaged line is never fixed on disk; the
-reader says what it had to tolerate and every projection repeats it.
+A damaged line is never changed on disk. When a record has one, the reader
+works around it and reports what it skipped or repaired, and every view shows
+that report.
 
 ## The rest of the manual
 
@@ -115,39 +116,41 @@ reader says what it had to tolerate and every projection repeats it.
 
 ## Building
 
-`make validate` is the gate: format, vet, lint, test under `-race`, and
-`govulncheck`. Nothing is done until it is green, and it is never weakened to
-get there. The first validation run downloads the pinned formatter, linter, and
+`make validate` runs the checks: format, vet, lint, tests under `-race`, and
+`govulncheck`. It must pass before a change is merged. The first validation run downloads the pinned formatter, linter, and
 vulnerability scanner into the ignored `.tools/` directory; they do not need to
 be installed globally. The Go version comes from `go.mod`, so the Go toolchain
 may be downloaded automatically by Go. `make build` produces the static trimmed
 binary. To install it as `testease`, set `GOBIN` to a directory already on your
 PATH before running `make install`.
 
-The desktop app, `testease-desktop`, browses the runs directory - records,
-their steps and output, batches, campaigns and the verdicts judges wrote - and
-starts the work the CLI does: doctor, run, judge, batch and campaign runs,
-render, compare and package, and listing and removing standing targets in
-docker, EC2 and ECS. It does all of it by calling `testease`, so a record made
-from the app is the same as one made from a shell. It also puts two or more
-runs side by side - setup, scenario files, params, environment, targets, steps
-and facts - and says first what went in differently and what came out
-differently, read from the records alone. A matrix run opens on a grid of its
-cells by axis, coloured by verdict, and a campaign shows a board of what it has
-done and has still to do while it runs. A run is launched from a form built
-from the scenario's params, with an axis picked from its declared values, named
-presets, and "Run again" on any record; Ctrl+K finds any screen, scenario or
-run. It is a separate Go
-module under `cmd/testease-desktop` because it needs cgo, a C compiler and the
-GL headers (on Debian or Ubuntu, `libgl1-mesa-dev xorg-dev libwayland-dev
-libxkbcommon-dev`; on Windows, MinGW-w64 gcc). `make desktop-validate` is its
-gate and `make desktop` builds it. It follows the system's light or dark mode,
-and finds the runs directory from `--runs-dir`, then `TESTEASE_RUNS_DIR`, then
-the folder last chosen in it.
+The desktop app, `testease-desktop`, shows what is in the runs directory:
+records, their steps and output, batches, campaigns and verdicts. It can also
+start everything the CLI does: doctor, run, judge, batch and campaign runs,
+render, compare and package, and listing and removing leftover targets in
+Docker, EC2 and ECS. It does this by calling `testease`, so a record made from
+the app is the same as one made from a terminal.
 
-Some tests need real substrate and skip without it - a docker daemon for the
-provider tests, `TESTEASE_TEST_WINDOWS_CONTEXT` for the Windows probe. Skips
-are reported.
+Other things the app does:
+
+- Compare two or more runs side by side, with the inputs and results that
+  differ listed first.
+- Show a matrix run as a grid of its cells, coloured by verdict.
+- Show a campaign's progress as a board while it runs.
+- Start a run from a form built from the scenario's params, with presets and
+  "Run again" on any record.
+- Ctrl+K jumps to any screen, scenario or run.
+
+The app is a separate Go module under `cmd/testease-desktop` because it needs
+cgo, a C compiler and the GL headers (on Debian or Ubuntu, `libgl1-mesa-dev xorg-dev libwayland-dev
+libxkbcommon-dev`; on Windows, MinGW-w64 gcc). `make desktop-validate` runs
+its checks and `make desktop` builds it. It follows the system's light or dark
+mode. It finds the runs directory from `--runs-dir`, then `TESTEASE_RUNS_DIR`,
+then the folder last chosen in the app.
+
+Some tests need real infrastructure and are skipped without it: a Docker daemon
+for the provider tests, and `TESTEASE_TEST_WINDOWS_CONTEXT` for the Windows
+probe. Skipped tests are reported.
 
 ## License
 

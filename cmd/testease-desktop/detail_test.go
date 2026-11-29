@@ -77,13 +77,13 @@ func TestTheHeaderCarriesTheRecordsProvenance(t *testing.T) {
 		}
 	}
 	if got := v.verdictsText(); !strings.Contains(got, "expect@3") || !strings.Contains(got, "regressed") ||
-		!strings.Contains(got, "against these events") {
+		!strings.Contains(got, "on the current events") {
 		t.Errorf("verdicts = %q", got)
 	}
-	if got := v.targetsText(); !strings.Contains(got, "app") || !strings.Contains(got, "retained after failure") {
+	if got := v.targetsText(); !strings.Contains(got, "app") || !strings.Contains(got, "kept after failure") {
 		t.Errorf("targets = %q", got)
 	}
-	if got := v.notesText(); !strings.Contains(got, "read cleanly") {
+	if got := v.notesText(); !strings.Contains(got, "without problems") {
 		t.Errorf("notes = %q", got)
 	}
 }
@@ -97,7 +97,7 @@ func TestAStaleVerdictSaysItWasReachedOverOtherEvents(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newDetailView: %v", err)
 	}
-	if got := v.verdictsText(); !strings.Contains(got, "over earlier events") {
+	if got := v.verdictsText(); !strings.Contains(got, "on earlier events") {
 		t.Errorf("verdicts = %q", got)
 	}
 }
@@ -226,7 +226,7 @@ func TestAMatrixRecordOpensOnItsCells(t *testing.T) {
 	if !strings.Contains(v.stepTitle.Text, "1 cell") {
 		t.Errorf("title = %q, want it to say the steps are in its cell", v.stepTitle.Text)
 	}
-	if got := v.targetsText(); !strings.Contains(got, "each cell") {
+	if got := v.targetsText(); !strings.Contains(got, "Each cell") {
 		t.Errorf("targets = %q, want it to say they are in the cells", got)
 	}
 	var opened string

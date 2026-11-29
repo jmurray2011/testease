@@ -355,9 +355,9 @@ func explain(rows []diffRow, runs int) (in, out []string) {
 	in, out = say(wentIn), say(cameOut)
 	switch {
 	case len(in) == 0 && len(out) == 0:
-		in = []string{"Nothing differs in what these runs recorded, apart from when they ran."}
+		in = []string{"These runs recorded the same results, apart from their times."}
 	case len(in) == 0:
-		in = []string{"Nothing recorded about what went in differs. The difference came from the target or from the run itself."}
+		in = []string{"The inputs are the same. The difference came from the target or the run itself."}
 	}
 	return in, out
 }

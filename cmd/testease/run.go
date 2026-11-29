@@ -50,7 +50,7 @@ func runCmd() *cobra.Command {
 		"docker context for one-shot Windows cells; the ordinary docker context by default")
 	addInstrumentFlags(cmd)
 	cmd.Flags().String("win-memory", envOr("TESTEASE_WIN_MEMORY", "6g"),
-		"memory each one-shot cell gets; Windows containers are not small")
+		"memory for each one-shot Windows cell")
 	cmd.Flags().String("store", envOr("TESTEASE_STORE", ""),
 		"artifact store that @store: axes are discovered from")
 	cmd.Flags().String("aws-profile", os.Getenv("TESTEASE_AWS_PROFILE"),
@@ -180,15 +180,6 @@ func doRun(cmd *cobra.Command, args []string) error {
 	// run creates are labelled with it: reap has to be able to tie a target
 	// back to the run that made it, and two runs of one scenario must not
 	// collide on a container name.
-	runID := flagString(cmd, "resume")
-	if runID == "" {
-		runID = record.RunID(manifest.Name, time.Now())
-		if suffix != "" {
-			runID += "-" + suffix
-		}
-	}
-	log = log.With("run", runID)
-
 	keep, _ := cmd.Flags().GetBool("keep")
 	liveBrowser, _ := cmd.Flags().GetBool("live-browser")
 	releaseFailedTargets, _ := cmd.Flags().GetBool("release-failed-targets")
@@ -199,6 +190,15 @@ func doRun(cmd *cobra.Command, args []string) error {
 	if err := os.MkdirAll(runsDir, 0o755); err != nil {
 		return fmt.Errorf("make room for records: %w", err)
 	}
+	// A fresh id claims its record's folder, so two runs of one scenario
+	// started in the same second get a second each rather than one record.
+	runID := flagString(cmd, "resume")
+	if runID == "" {
+		if runID, err = record.ClaimRunID(runsDir, manifest.Name, suffix, time.Now()); err != nil {
+			return fmt.Errorf("name the run: %w", err)
+		}
+	}
+	log = log.With("run", runID)
 	inputs, err := inputbundle.LoadAndStage(flagString(cmd, "input-bundle"), runsDir, manifest.Inputs)
 	if err != nil {
 		return &runner.PreconditionError{Message: err.Error(), Remedy: "testease doctor " + args[0] + " --input-bundle <descriptor>"}

@@ -89,11 +89,11 @@ func fateText(action string) string {
 	case "retained":
 		return "kept"
 	case "retain-failed":
-		return "retained after failure"
+		return "kept after failure"
 	case "release-intended":
 		return "release started, outcome not recorded"
 	case "":
-		return "no disposition recorded"
+		return "not recorded"
 	default:
 		return action
 	}

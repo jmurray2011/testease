@@ -54,7 +54,7 @@ func newSettingsView(dir, from string, getenv func(string) string) *settingsView
 	}
 	runsHeading := widget.NewLabelWithStyle("Runs directory", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	runs := container.NewVBox(runsHeading, v.where,
-		note("Taken from --runs-dir, then TESTEASE_RUNS_DIR, then the folder last chosen here. That folder is the only thing this app remembers."))
+		note("Taken from --runs-dir, then TESTEASE_RUNS_DIR, then the last folder chosen here."))
 
 	envHeading := widget.NewLabelWithStyle("Environment", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 
@@ -88,7 +88,7 @@ func newSettingsView(dir, from string, getenv func(string) string) *settingsView
 		screenTitle("Settings", nil), widget.NewSeparator(),
 		container.NewPadded(runs), v.toolsBox, widget.NewSeparator(),
 		container.NewPadded(envHeading), v.list, widget.NewSeparator(),
-		note("These are the values this app was started with. A testease started from another shell reads that shell's environment. Variables marked \"pass as a flag\" change what is measured, recorded or judged, and the record does not say they were set."),
+		note("These are the values this app started with. testease started from another shell uses that shell's environment. Variables marked \"pass as a flag\" change what is measured, recorded or judged, and the record does not show them, so pass them as flags instead."),
 	)
 	return v
 }
@@ -170,7 +170,7 @@ func (v *settingsView) addTools(t tools) {
 	}
 	v.appVersion = mono("")
 	v.binaryVersion = mono("")
-	mismatch := note("This app and the testease binary are from different releases. Runs are started with the binary, and a record names the binary's version.")
+	mismatch := note("This app and the testease binary are different versions. Runs use the binary, and records show its version.")
 	mismatch.Importance = widget.WarningImportance
 	mismatch.Hide()
 	v.mismatch = mismatch

@@ -1,6 +1,8 @@
 package record_test
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"testing"
 	"time"
@@ -76,5 +78,48 @@ func TestStepPathsAreRecordRelative(t *testing.T) {
 	}
 	if want := "steps/03-install-old-rung.err"; errPath != want {
 		t.Errorf("stderr path = %q, want %q", errPath, want)
+	}
+}
+
+func TestClaimRunIDMovesOnFromATakenSecond(t *testing.T) {
+	t.Parallel()
+
+	runs := t.TempDir()
+	at := time.Date(2026, 11, 29, 16, 20, 21, 0, time.UTC)
+
+	first, err := record.ClaimRunID(runs, "hello", "", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := record.ClaimRunID(runs, "hello", "", at.Add(300*time.Millisecond))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first != "hello-20261129T162021Z" || second != "hello-20261129T162022Z" {
+		t.Errorf("ids = %q, %q; want the second a second on from the first", first, second)
+	}
+	for _, id := range []string{first, second} {
+		if !runIDPattern.MatchString(id) {
+			t.Errorf("claimed id %q does not match the id contract", id)
+		}
+		if fi, err := os.Stat(filepath.Join(runs, id)); err != nil || !fi.IsDir() {
+			t.Errorf("record folder for %s not made: %v", id, err)
+		}
+	}
+}
+
+func TestClaimRunIDKeepsTheSuffix(t *testing.T) {
+	t.Parallel()
+
+	runs := t.TempDir()
+	at := time.Date(2026, 11, 29, 16, 20, 21, 0, time.UTC)
+	for _, want := range []string{"hello-20261129T162021Z-a", "hello-20261129T162022Z-a"} {
+		got, err := record.ClaimRunID(runs, "hello", "a", at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("ClaimRunID = %q, want %q", got, want)
+		}
 	}
 }

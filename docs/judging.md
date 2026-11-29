@@ -1,7 +1,8 @@
 # Judging and reproducibility
 
-A run measures; it never concludes. Every verdict here is reached by reading a
-saved record, so it can be re-reached later without touching the target again.
+Running a scenario only records results. A judge reads the saved record and
+gives the verdict, so you can judge a record again later without touching the
+target.
 
 ## Restore censuses
 
@@ -11,9 +12,9 @@ answer a release team needs. Each cell says `restored`, `hang`,
 `restored` only when every measured cell did. The judge first checks the
 scenario's declared preconditions, then independently derives the outcome from
 `restore.timed_out`, `source.version`, `marker.rung`, and `sentinel.count`. It
-does not trust the probe's own `restore.outcome` label. That separation means a
-saved record can be re-judged and the team's conclusion does not depend on the
-script correctly grading itself.
+does not trust the probe's own `restore.outcome` label. Because of this, a saved
+record can be judged again, and the verdict does not depend on the probe
+grading itself correctly.
 
     testease judge --judge restore-matrix scenario-runs/win-restore-...
 
@@ -59,8 +60,8 @@ should see:
         kind: facts
         facts: [suite.commit, target.version, evidence.sha256]
 
-After two independent runs, Testease can reach and retain the cross-record
-conclusion without changing either source record:
+After two independent runs, Testease can compare them and save the result
+without changing either record:
 
     testease reproduce RUN_A RUN_B
     testease render --preset team RUN_A RUN_B -o html > evidence.html
@@ -72,5 +73,5 @@ not add or change results.
 For matrix runs, pass the two top-level run IDs the same way. Testease matches
 cells by matrix key, compares each cell's declared stable facts only with the
 same cell in the other run, and pins both parent and child event streams in the
-comparison verdict. A changed matrix scope is therefore unverified rather than
-silently comparing unlike rows.
+comparison verdict. If the matrix scope changed between runs, the result is
+unverified instead of comparing cells that do not match.

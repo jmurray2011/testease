@@ -29,7 +29,7 @@ const (
 var (
 	// No Scenario column: a run id starts with its scenario by contract, and
 	// the filter matches on scenario all the same.
-	columnTitles = [columns]string{"Run", "Measured", "Status", "Latest verdict", "Target fate"}
+	columnTitles = [columns]string{"Run", "Measured", "Status", "Latest verdict", "Targets"}
 	columnWidths = [columns]float32{260, 85, 105, 240, 180}
 )
 
@@ -43,6 +43,9 @@ type runsView struct {
 	// status is read once per reload: for a record that has not closed it
 	// asks the lock, which is not something to do on every repaint.
 	status map[string]string
+	// cellVerdicts is, for a matrix run with no verdict of its own, what its
+	// judged cells came to. Read once per reload, like status.
+	cellVerdicts map[string]cellVerdict
 	// widths are the columns' current widths. Run and Scenario grow to fit
 	// what is in them, up to a cap, so a run id is not cut off.
 	widths [columns]float32
@@ -159,7 +162,7 @@ func newRunsView(dir string, onOpen func(dir string)) *runsView {
 		container.NewGridWrap(fyne.NewSize(140, height), v.since),
 		container.NewGridWrap(fyne.NewSize(180, height), v.filter),
 		v.clearAll, v.compare.Button, refresh)
-	footer := widget.NewLabel("Status is what the run measured. Verdicts come only from judges; a run with no verdict has not been judged yet.")
+	footer := widget.NewLabel("Status is what the run measured. Verdicts come from judges.")
 	footer.Importance = widget.LowImportance
 	footer.Wrapping = fyne.TextWrapWord
 
@@ -196,8 +199,14 @@ func (v *runsView) reload() {
 	}
 
 	v.status = make(map[string]string, len(v.all))
+	v.cellVerdicts = map[string]cellVerdict{}
 	for _, r := range v.all {
 		v.status[r.Dir] = statusOf(r)
+		if r.Cells > 0 && len(r.Verdicts) == 0 {
+			if cv, ok := matrixVerdict(r.Dir); ok {
+				v.cellVerdicts[r.Dir] = cv
+			}
+		}
 	}
 	// Newest first, by the timestamp every run id carries.
 	sort.SliceStable(v.all, func(i, j int) bool {
@@ -329,6 +338,9 @@ func (v *runsView) cell(row, col int) (text string, kind pillKind, isPill bool) 
 		s := v.status[r.Dir]
 		return s, statusKind(s), true
 	case colVerdict:
+		if cv, ok := v.cellVerdicts[r.Dir]; ok {
+			return cv.text, cv.kind, true
+		}
 		text, kind := verdictSummary(r.Verdicts)
 		return text, kind, len(r.Verdicts) > 0
 	case colFate:

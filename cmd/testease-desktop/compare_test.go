@@ -150,14 +150,14 @@ func TestSameInputsWithDifferentResultsSaySo(t *testing.T) {
 	a := sideOf("s-20261120T100000Z", "0.3.0", nil, probe("measured", 0, 2))
 	b := sideOf("s-20261121T100000Z", "0.3.0", nil, probe("probe-fail", 1, 2))
 	in, out := explain(diffRuns([]side{a, b}), 2)
-	if len(in) != 1 || !strings.Contains(in[0], "Nothing recorded about what went in differs") {
+	if len(in) != 1 || !strings.Contains(in[0], "The inputs are the same") {
 		t.Errorf("went in %q", in)
 	}
 	if len(out) == 0 {
 		t.Error("no difference in what came out")
 	}
 	same, _ := explain(diffRuns([]side{a, a}), 2)
-	if len(same) != 1 || !strings.Contains(same[0], "Nothing differs") {
+	if len(same) != 1 || !strings.Contains(same[0], "the same results") {
 		t.Errorf("identical runs %q", same)
 	}
 }

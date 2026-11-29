@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/jmurray2011/testease/internal/browse"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -52,6 +53,11 @@ type jobView struct {
 	// record is set for a job about a record already on disk, like a judge.
 	record   string
 	lastLogN int
+	// showedWhy is set once the testease tab was brought forward for a run
+	// that ended with no step output to show.
+	showedWhy bool
+	// kept caches runKeptATarget once the run has finished.
+	kept *bool
 }
 
 func newJobView(title string, args []string, runsDir string, back, showTargets func(), openRun func(string)) *jobView {
@@ -90,7 +96,7 @@ func newJobView(title string, args []string, runsDir string, back, showTargets f
 	}
 	v.content = container.NewBorder(
 		container.NewVBox(container.NewPadded(container.NewVBox(top, command)), widget.NewSeparator()),
-		container.NewVBox(widget.NewSeparator(), note("Stop interrupts the run the way Ctrl+C does: it finishes what is in flight and closes its record as interrupted. Kill is for a run that will not stop, and leaves its record unfinished.")),
+		container.NewVBox(widget.NewSeparator(), note("Stop works like Ctrl+C: the current step finishes and the record is marked interrupted. Kill ends a run that won't stop and leaves its record unfinished.")),
 		nil, nil, body,
 	)
 	return v
@@ -135,10 +141,15 @@ func (v *jobView) render() {
 		v.targets.Show()
 	}
 	if v.live != nil {
-		if dir := v.recordDir(); dir != "" {
+		dir := v.recordDir()
+		if dir != "" {
 			v.live.watch(dir)
-		} else if v.s.Done && v.outTabs.SelectedIndex() == 0 {
-			// It ended without a record: why is in testease's output.
+		}
+		// It ended without a record, or before any step ran - an infra-fail
+		// resolving a host, say: there is no step output to watch, and why is
+		// in testease's output. Shown once, so a person can go back.
+		if v.s.Done && !v.showedWhy && (dir == "" || len(v.s.Steps) == 0) {
+			v.showedWhy = true
 			v.outTabs.SelectIndex(1)
 		}
 	}
@@ -192,10 +203,37 @@ func (v *jobView) keptTargets() bool {
 	case !v.s.Done || !startsTargets(v.args):
 		return false
 	case v.isRun:
-		return v.s.Status != "" && v.s.Status != string(record.StatusMeasured)
+		if v.s.Status == "" || v.s.Status == string(record.StatusMeasured) {
+			return false
+		}
+		return v.runKeptATarget()
 	default:
 		return v.s.Exit != 0
 	}
+}
+
+// runKeptATarget is whether the finished run's record says a target was left
+// standing. A run that broke before any target came up has nothing to clean
+// up, so it is not offered Kept targets. A matrix run's targets are in its
+// cells' records, and a record that cannot be read is not guessed about:
+// both are offered it. Read once, when the run has finished.
+func (v *jobView) runKeptATarget() bool {
+	if v.kept != nil {
+		return *v.kept
+	}
+	kept := true
+	if dir := v.recordDir(); dir == "" {
+		kept = false
+	} else if d, err := browse.Open(dir); err == nil && d.Cells == 0 {
+		kept = false
+		for _, t := range d.Targets {
+			if t.Fate != "released" {
+				kept = true
+			}
+		}
+	}
+	v.kept = &kept
+	return kept
 }
 
 // recordDir is the record the job is about: the one a judge job read, or the
@@ -282,7 +320,7 @@ func newActivityView(jobs func() []*jobView, onOpen func(*jobView)) *activityVie
 		func(row int) { v.onOpen(v.jobs()[len(v.jobs())-1-row]) })
 	v.content = container.NewBorder(
 		container.NewVBox(screenTitle("Activity", nil), widget.NewSeparator(), v.message),
-		container.NewVBox(widget.NewSeparator(), note("Everything started here since the app opened, newest first. Every run's record is in Runs as well.")),
+		container.NewVBox(widget.NewSeparator(), note("Everything started since the app opened, newest first. Runs lists every record.")),
 		nil, nil, v.table,
 	)
 	v.reload()

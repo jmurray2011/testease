@@ -59,10 +59,10 @@ func newCompareView(dirs []string, backLabel string, back func()) (*compareView,
 	// what came out on the right.
 	in, out := explain(v.rows, len(v.sides))
 	summary := container.NewGridWithColumns(2,
-		container.NewVBox(heading("What went in differently"), bullets(in)),
-		container.NewVBox(heading("What came out differently"), bullets(out)))
+		container.NewVBox(heading("Inputs that differ"), bullets(in)),
+		container.NewVBox(heading("Results that differ"), bullets(out)))
 
-	v.onlyDiff = widget.NewCheck("Only what differs", func(bool) { v.apply() })
+	v.onlyDiff = widget.NewCheck("Only differences", func(bool) { v.apply() })
 	v.table = widget.NewTableWithHeaders(
 		func() (int, int) { return len(v.shown), len(v.sides) + 1 },
 		func() fyne.CanvasObject {
@@ -97,7 +97,7 @@ func newCompareView(dirs []string, backLabel string, back func()) (*compareView,
 	}
 	v.fit()
 
-	v.empty = widget.NewLabel("Nothing differs. Untick Only what differs to see every row.")
+	v.empty = widget.NewLabel("No differences. Untick Only differences to see every row.")
 	v.empty.Importance = widget.LowImportance
 	v.empty.Hide()
 
@@ -105,7 +105,7 @@ func newCompareView(dirs []string, backLabel string, back func()) (*compareView,
 	// offered, so it is never where the button was.
 	title := fmt.Sprintf("Compare %d runs", len(v.sides))
 	top := backHeader(backLabel, back, title, v.reproduce.Button, v.onlyDiff)
-	foot := note("Runs are oldest first. A highlighted value differs from the first run's. Tap a row to read its values in full. Secrets are compared but not shown.")
+	foot := note("Runs are oldest first. Highlighted values differ from the first run. Click a row to see its full values. Secrets are compared but not shown.")
 	v.content = container.NewBorder(
 		container.NewVBox(container.NewPadded(container.NewVBox(top, summary)), widget.NewSeparator(), v.empty),
 		container.NewVBox(widget.NewSeparator(), foot),

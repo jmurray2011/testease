@@ -161,9 +161,51 @@ func matrixVerdictLines(cells []matrixCell) []string {
 		counts = after
 	}
 	return []string{
-		"No verdict on the run as a whole yet.",
-		"Its cells were judged one by one, as the grid shows: " + counts + ".",
+		"The run as a whole is not judged.",
+		"Its cells were judged individually: " + counts + ".",
 	}
+}
+
+// cellVerdict is what a matrix run's judged cells came to, as the Runs list
+// shows it in place of "not judged".
+type cellVerdict struct {
+	text string
+	kind pillKind
+}
+
+// matrixVerdict reads a matrix run's cells and says what the judged ones came
+// to. It is false when no cell has a verdict.
+func matrixVerdict(dir string) (cellVerdict, bool) {
+	d, err := browse.Open(dir)
+	if err != nil {
+		return cellVerdict{}, false
+	}
+	cells := matrixCells(d, false)
+	passed, failed := 0, 0
+	for _, c := range cells {
+		switch {
+		case !c.Present:
+		case c.Outcome == outcomePassed:
+			passed++
+		case c.Outcome == outcomeFailed:
+			failed++
+		}
+	}
+	if passed+failed == 0 {
+		return cellVerdict{}, false
+	}
+	var parts []string
+	if passed > 0 {
+		parts = append(parts, fmt.Sprintf("%d passed", passed))
+	}
+	if failed > 0 {
+		parts = append(parts, fmt.Sprintf("%d failed", failed))
+	}
+	kind := pillGood
+	if failed > 0 {
+		kind = pillBad
+	}
+	return cellVerdict{text: "cells: " + strings.Join(parts, ", "), kind: kind}, true
 }
 
 // matrixCells reads each cell of a matrix run: its own record says what it
@@ -351,14 +393,14 @@ func newHeatmapView(d browse.Detail, m *record.Matrix, onOpen func(string)) *hea
 
 	top := container.NewVBox(v.summary, legend())
 	if axisNote != "" {
-		top.Add(note(axisNote + ". Tap a cell to open its record."))
+		top.Add(note(axisNote + ". Click a cell to open its record."))
 	}
 	if len(v.h.Unplaced) > 0 {
 		var keys []string
 		for _, c := range v.h.Unplaced {
 			keys = append(keys, c.Key)
 		}
-		top.Add(note("Cells the recorded scope has no place for: " + strings.Join(keys, ", ") + ". They are in the list on the left."))
+		top.Add(note("Cells outside the grid: " + strings.Join(keys, ", ") + ". They are in the list on the left."))
 	}
 	v.content = container.NewBorder(container.NewPadded(top), nil, nil, nil, container.NewScroll(container.NewPadded(grid)))
 	return v

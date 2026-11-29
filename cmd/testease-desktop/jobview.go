@@ -96,7 +96,7 @@ func newJobView(title string, args []string, runsDir string, back, showTargets f
 	}
 	v.content = container.NewBorder(
 		container.NewVBox(container.NewPadded(container.NewVBox(top, command)), widget.NewSeparator()),
-		container.NewVBox(widget.NewSeparator(), note("Stop interrupts the run the way Ctrl+C does: it finishes what is in flight and closes its record as interrupted. Kill is for a run that will not stop, and leaves its record unfinished.")),
+		container.NewVBox(widget.NewSeparator(), note("Stop works like Ctrl+C: the current step finishes and the record is marked interrupted. Kill ends a run that won't stop and leaves its record unfinished.")),
 		nil, nil, body,
 	)
 	return v
@@ -320,7 +320,7 @@ func newActivityView(jobs func() []*jobView, onOpen func(*jobView)) *activityVie
 		func(row int) { v.onOpen(v.jobs()[len(v.jobs())-1-row]) })
 	v.content = container.NewBorder(
 		container.NewVBox(screenTitle("Activity", nil), widget.NewSeparator(), v.message),
-		container.NewVBox(widget.NewSeparator(), note("Everything started here since the app opened, newest first. Every run's record is in Runs as well.")),
+		container.NewVBox(widget.NewSeparator(), note("Everything started since the app opened, newest first. Runs lists every record.")),
 		nil, nil, v.table,
 	)
 	v.reload()

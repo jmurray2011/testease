@@ -154,7 +154,7 @@ func newScenariosView(root, from string, onOpen func(string)) *scenariosView {
 	})
 	v.content = container.NewBorder(
 		container.NewVBox(screenTitle("Scenarios", v.count, choose, refresh), v.where, widget.NewSeparator(), v.message),
-		container.NewVBox(widget.NewSeparator(), note("Pick a scenario to check it with doctor or start a run. A run is testease run, called with the flags you give it.")),
+		container.NewVBox(widget.NewSeparator(), note("Select a scenario to check it with doctor or run it.")),
 		nil, nil, v.table,
 	)
 	v.reload()

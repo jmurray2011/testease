@@ -161,8 +161,8 @@ func matrixVerdictLines(cells []matrixCell) []string {
 		counts = after
 	}
 	return []string{
-		"No verdict on the run as a whole yet.",
-		"Its cells were judged one by one, as the grid shows: " + counts + ".",
+		"The run as a whole is not judged.",
+		"Its cells were judged individually: " + counts + ".",
 	}
 }
 
@@ -393,14 +393,14 @@ func newHeatmapView(d browse.Detail, m *record.Matrix, onOpen func(string)) *hea
 
 	top := container.NewVBox(v.summary, legend())
 	if axisNote != "" {
-		top.Add(note(axisNote + ". Tap a cell to open its record."))
+		top.Add(note(axisNote + ". Click a cell to open its record."))
 	}
 	if len(v.h.Unplaced) > 0 {
 		var keys []string
 		for _, c := range v.h.Unplaced {
 			keys = append(keys, c.Key)
 		}
-		top.Add(note("Cells the recorded scope has no place for: " + strings.Join(keys, ", ") + ". They are in the list on the left."))
+		top.Add(note("Cells outside the grid: " + strings.Join(keys, ", ") + ". They are in the list on the left."))
 	}
 	v.content = container.NewBorder(container.NewPadded(top), nil, nil, nil, container.NewScroll(container.NewPadded(grid)))
 	return v

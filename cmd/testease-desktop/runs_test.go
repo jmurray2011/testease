@@ -153,7 +153,7 @@ func TestARowSaysWhatTheRunMeasuredAndWhatBecameOfItsTarget(t *testing.T) {
 		colMeasured: "2 steps",
 		colStatus:   "probe-fail",
 		colVerdict:  "expect@3 regressed",
-		colFate:     "retained after failure",
+		colFate:     "kept after failure",
 	}
 	for col, text := range want {
 		if got := v.cellText(0, col); got != text {

@@ -202,7 +202,7 @@ func newScenarioView(ctx scenarioContext, back func()) (*scenarioView, error) {
 		v.problem,
 		container.NewPadded(container.NewHBox(doctor, run)),
 		widget.NewSeparator(),
-		note("Nothing typed here is kept unless you save it as a preset: params, matrix and flags change what is measured, so each run asks for them. Flags are passed as typed, with no shell in between."),
+		note("Values here are not remembered unless you save them as a preset. Flags are passed to testease exactly as typed, without a shell."),
 	)
 	return v, nil
 }

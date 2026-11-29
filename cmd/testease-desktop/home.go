@@ -111,7 +111,7 @@ type homeView struct {
 func newHomeView(dir string, openRun, openScenario func(string)) *homeView {
 	v := &homeView{dir: dir, openRun: openRun, openScenario: openScenario, now: time.Now}
 
-	v.tiles = [4]*tile{newTile("Runs today"), newTile("Passed today"), newTile("Running now"), newTile("Need a look")}
+	v.tiles = [4]*tile{newTile("Runs today"), newTile("Passed today"), newTile("Running now"), newTile("Need attention")}
 	tiles := container.NewGridWithColumns(4, v.tiles[0], v.tiles[1], v.tiles[2], v.tiles[3])
 
 	v.chart = newDaysChart()
@@ -174,9 +174,9 @@ func newHomeView(dir string, openRun, openScenario func(string)) *homeView {
 		v.openScenario(v.scenarios[i].Scenario)
 	}
 
-	v.allClear = note("Nothing needs a look: every scenario's latest finished run passed, or has not been judged.")
+	v.allClear = note("Nothing needs attention. Every scenario's latest run passed or has not been judged.")
 	v.allClear.Hide()
-	needs := heading("Needs a look")
+	needs := heading("Needs attention")
 	scen := heading("Scenarios")
 	v.board = container.NewBorder(
 		container.NewVBox(tiles, container.NewPadded(chartBox), widget.NewSeparator()),
@@ -193,7 +193,7 @@ func newHomeView(dir string, openRun, openScenario func(string)) *homeView {
 	v.message.Hide()
 	v.empty = container.NewCenter(container.NewVBox(
 		widget.NewLabelWithStyle("No runs here yet", fyne.TextAlignCenter, fyne.TextStyle{Bold: true}),
-		widget.NewLabelWithStyle("Start one from Scenarios, or choose another runs directory below the sections.", fyne.TextAlignCenter, fyne.TextStyle{}),
+		widget.NewLabelWithStyle("Start one from Scenarios, or choose a different runs directory at the bottom of the sidebar.", fyne.TextAlignCenter, fyne.TextStyle{}),
 	))
 	v.empty.Hide()
 

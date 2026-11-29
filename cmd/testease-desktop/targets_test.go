@@ -91,7 +91,7 @@ func TestTheTargetsScreenListsWhatTesteaseSaysIsStanding(t *testing.T) {
 		tcolTarget: "testease-sleepy-20261124T052621Z-box",
 		tcolHost:   "box",
 		tcolRunID:  "sleepy-20261124T052621Z",
-		tcolFate:   "kept, run gone",
+		tcolFate:   "kept, run ended",
 	}
 	for col, text := range want {
 		if got := v.cellText(0, col); got != text {

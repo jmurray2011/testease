@@ -51,7 +51,7 @@ func newCampaignsView(dir string, onOpen func(browse.Campaign)) *campaignsView {
 	refresh := widget.NewButtonWithIcon("Refresh", theme.ViewRefreshIcon(), v.reload)
 	v.content = container.NewBorder(
 		container.NewVBox(screenTitle("Campaigns", v.count, v.run.Button, refresh), widget.NewSeparator(), v.message),
-		container.NewVBox(widget.NewSeparator(), note("A campaign repeats one scenario with hooks around it. Each run it starts is a record of its own.")),
+		container.NewVBox(widget.NewSeparator(), note("A campaign runs one scenario several times, with hooks before and after. Each run has its own record.")),
 		nil, nil, v.table,
 	)
 	v.reload()
@@ -276,7 +276,7 @@ func (v *campaignView) selectActivity(i int) {
 	a := v.c.Activities[i]
 	if a.Log == "" {
 		v.logTitle.SetText(activityName(a))
-		v.log.SetText("(this activity kept no log of its own; the campaign log has its output)")
+		v.log.SetText("(no separate log; see the campaign log)")
 	} else {
 		v.logTitle.SetText(activityName(a) + " · " + a.Log)
 		v.log.SetText(v.readLog(a.Log))
@@ -301,7 +301,7 @@ func (v *campaignView) openSelectedRun() {
 // leaves the campaign is not followed, whatever the campaign says.
 func (v *campaignView) readLog(rel string) string {
 	if !filepath.IsLocal(filepath.FromSlash(rel)) {
-		return fmt.Sprintf("(the campaign names its log as %q, which is outside the campaign; it is not followed)", rel)
+		return fmt.Sprintf("(log path %q is outside the campaign folder, so it is not shown)", rel)
 	}
 	path := filepath.Join(v.c.Dir, filepath.FromSlash(rel))
 	info, err := os.Stat(path)

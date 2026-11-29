@@ -47,7 +47,7 @@ func newBatchesView(dir string, onOpen func(browse.Batch)) *batchesView {
 	refresh := widget.NewButtonWithIcon("Refresh", theme.ViewRefreshIcon(), v.reload)
 	v.content = container.NewBorder(
 		container.NewVBox(screenTitle("Batches", v.count, v.run.Button, refresh), widget.NewSeparator(), v.message),
-		container.NewVBox(widget.NewSeparator(), note("A batch's status is what its runs measured. Its judgment is what judges said of them, read from the judgment file as written.")),
+		container.NewVBox(widget.NewSeparator(), note("Status is what the runs measured. Judgment is what the judges decided.")),
 		nil, nil, v.table,
 	)
 	v.reload()
@@ -153,7 +153,7 @@ func newBatchView(runsDir string, b browse.Batch, back func(), openRun func(stri
 
 	v.content = container.NewBorder(
 		container.NewVBox(container.NewPadded(container.NewVBox(top, meta)), widget.NewSeparator(), v.problem),
-		container.NewVBox(widget.NewSeparator(), note("Pick a test to open the record it started.")),
+		container.NewVBox(widget.NewSeparator(), note("Select a test to open its run.")),
 		nil, nil, v.table,
 	)
 	return v

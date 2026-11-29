@@ -88,7 +88,7 @@ func (s *shell) openScenarioFrom(name, from string, back func()) *scenarioView {
 func (s *shell) runAgain(d *detailView) {
 	name := d.d.Scenario
 	if name == "" || s.tools.scenarioRoot == "" {
-		dialog.ShowInformation("Run again", "Choose the scenario root on the Scenarios screen first: the record names the scenario, and the scenario's files are needed to run it.", s.window)
+		dialog.ShowInformation("Run again", "Choose the scenario folder on the Scenarios screen first. Running again needs the scenario's files.", s.window)
 		return
 	}
 	if _, err := os.Stat(scenarioDir(s.tools.scenarioRoot, name)); err != nil || !filepath.IsLocal(name) {
@@ -129,7 +129,7 @@ func catalogNames(path string) []string {
 // startJob starts a testease command and shows it.
 func (s *shell) startJob(title string, args []string) *jobView {
 	if s.dir == "" {
-		dialog.ShowError(errors.New("choose the runs directory first: a run writes its record there"), s.window)
+		dialog.ShowError(errors.New("choose a runs directory first"), s.window)
 		return nil
 	}
 	var v *jobView
@@ -207,8 +207,9 @@ func (s *shell) quit() {
 		s.window.Close()
 		return
 	}
-	msg := fmt.Sprintf("%s still going. Quitting stops %s first, so each record says it was interrupted, then closes the app.",
-		plural(len(running), "run or check is"), map[bool]string{true: "it", false: "them"}[len(running) == 1])
+	msg := fmt.Sprintf("%s still running. Quitting stops %s and marks %s as interrupted.",
+		plural(len(running), "job"), map[bool]string{true: "it", false: "them"}[len(running) == 1],
+		map[bool]string{true: "its record", false: "their records"}[len(running) == 1])
 	dialog.ShowConfirm("Stop and quit?", msg, func(ok bool) {
 		if !ok {
 			return
@@ -319,7 +320,7 @@ func (s *shell) chooseRender(dir string) {
 	pick := widget.NewSelect(choices, nil)
 	pick.SetSelectedIndex(0)
 	form := dialog.NewForm("Render "+filepath.Base(dir), "Render", "Cancel", []*widget.FormItem{
-		{Text: "View", Widget: pick, HintText: "Views marked recorded are the ones the scenario named."},
+		{Text: "View", Widget: pick, HintText: "Views marked recorded are the ones the scenario defines."},
 	}, func(ok bool) {
 		if ok && pick.Selected != "" {
 			s.renderRecord(dir, pick.Selected)
@@ -351,10 +352,10 @@ func (s *shell) chooseCompare(dir string, back func()) {
 func (s *shell) chooseRunsToCompare() {
 	candidates := append([]browse.Run(nil), s.runs.shown...)
 	if len(candidates) < 2 {
-		dialog.ShowInformation("Nothing to compare", "Comparing takes two runs or more, and the Runs screen lists fewer. Clear its filters to list more.", s.window)
+		dialog.ShowInformation("Nothing to compare", "Compare needs at least two runs. Clear the filters on Runs to see more.", s.window)
 		return
 	}
-	s.pickRuns("Compare runs", "The runs listed, newest first. Pick two or more; any scenario.", candidates, 2, func(dirs []string) {
+	s.pickRuns("Compare runs", "Pick two or more runs, from any scenario. Newest first.", candidates, 2, func(dirs []string) {
 		s.compareRecords(dirs, "Runs", s.showRuns)
 	})
 }

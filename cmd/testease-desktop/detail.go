@@ -171,7 +171,7 @@ func newDetailViewFrom(dir, backLabel string, back func()) (*detailView, error) 
 
 	switch {
 	case len(d.CellList) > 0 && len(d.StepList) == 0:
-		v.stepTitle.SetText(fmt.Sprintf("This matrix run measured in %s. Pick one to open its record.", plural(len(d.CellList), "cell")))
+		v.stepTitle.SetText(fmt.Sprintf("This matrix run has %s. Select one to open its record.", plural(len(d.CellList), "cell")))
 		// The cells as a grid, by the axes the run recorded.
 		v.heat = newHeatmapView(d, matrix, func(dir string) {
 			if v.onOpenCell != nil {
@@ -380,13 +380,13 @@ func (v *detailView) output(rel, stream string) string {
 		return fmt.Sprintf("(this step recorded no %s)", stream)
 	}
 	if !filepath.IsLocal(filepath.FromSlash(rel)) {
-		return fmt.Sprintf("(the record names %s as %q, which is outside the record; it is not followed)", stream, rel)
+		return fmt.Sprintf("(%s points to %q, outside the record folder, so it is not shown)", stream, rel)
 	}
 	path := filepath.Join(v.d.Dir, filepath.FromSlash(rel))
 	info, err := os.Stat(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		return fmt.Sprintf("(the record names %s, but that file is not in the record)", rel)
+		return fmt.Sprintf("(%s is missing from the record)", rel)
 	case err != nil:
 		return fmt.Sprintf("(could not read %s: %v)", rel, err)
 	case info.Size() == 0:
@@ -425,7 +425,7 @@ func readTail(path string, limit int64) string {
 	if nl := strings.IndexByte(string(body), '\n'); nl >= 0 && nl+1 < len(body) {
 		body = body[nl+1:]
 	}
-	return fmt.Sprintf("… showing the last %s of %s; the whole file is in the record\n%s",
+	return fmt.Sprintf("… showing the last %s of %s. The full file is in the record folder.\n%s",
 		byteSize(int64(len(body))), byteSize(size), body)
 }
 
@@ -495,7 +495,7 @@ func orDash(s string) string {
 
 func verdictParts(d browse.Detail) []string {
 	if len(d.Verdicts) == 0 {
-		return []string{"Not judged yet. A run has no verdict until a judge reads it."}
+		return []string{"Not judged yet. Use Judge to get a verdict."}
 	}
 	var out []string
 	for _, v := range d.Verdicts {
@@ -507,9 +507,9 @@ func verdictParts(d browse.Detail) []string {
 func verdictProvenance(v browse.Verdict) string {
 	when := v.JudgedAt.UTC().Format("2 Jan 2006 15:04 UTC")
 	if v.Current {
-		return "Judged " + when + " against these events."
+		return "Judged " + when + " on the current events."
 	}
-	return "Judged " + when + " over earlier events; the record's events have changed since, so this is not its verdict."
+	return "Judged " + when + " on earlier events. The record has changed since, so this verdict no longer applies."
 }
 
 // verdictsShown is the Verdicts section: the record's own, or, for a cell
@@ -554,7 +554,7 @@ func targetParts(d browse.Detail) []string {
 	}
 	switch {
 	case len(out) == 0 && len(d.CellList) > 0:
-		return []string{"Targets are resolved in each cell. Open a cell to see its targets and what became of them."}
+		return []string{"Each cell has its own targets. Open a cell to see them."}
 	case len(out) == 0:
 		return []string{"No target was resolved."}
 	}
@@ -570,7 +570,7 @@ func noteParts(d browse.Detail) []string {
 		out = append(out, w.About+": "+w.Message+" (recorded "+fmt.Sprintf("%q", w.Recorded)+")")
 	}
 	if len(out) == 0 {
-		return []string{"None. The record read cleanly; no repairs were needed."}
+		return []string{"None. The record was read without problems."}
 	}
 	return out
 }

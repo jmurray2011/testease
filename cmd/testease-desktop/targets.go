@@ -216,7 +216,7 @@ func newTargetsView(runsDir string, call cliCall, openRun func(string)) *targets
 			container.NewGridWrap(fyne.NewSize(230, v.places.MinSize().Height), v.places), v.remove, refresh),
 			container.NewPadded(v.account), widget.NewSeparator(), v.message),
 		container.NewVBox(widget.NewSeparator(), container.NewPadded(picked),
-			note("A run that did not finish cleanly keeps its targets, because a half-changed box answers questions the record does not. Remove kept targets runs testease reap, which removes only targets whose run is gone, along with the networks and secret workspaces those runs left, and asks first.")),
+			note("A run that fails keeps its targets so you can inspect them. Remove kept targets runs testease reap, which removes targets whose run has ended, plus the networks and secret folders those runs left. It asks before removing anything.")),
 		nil, nil, v.table,
 	)
 	return v
@@ -474,7 +474,7 @@ func (v *targetsView) removeKept() {
 				}
 			}
 			if len(lines) == 0 {
-				v.lastNote = "Nothing is safe to remove: reap removes a target only when its run is gone."
+				v.lastNote = "Nothing to remove. Reap only removes targets whose run has ended."
 				v.showNotes()
 				return
 			}
@@ -544,7 +544,7 @@ func (v *targetsView) cell(row, col int) (string, pillKind, bool) {
 func fateWords(fate string) (string, pillKind, bool) {
 	switch fate {
 	case "orphaned":
-		return "kept, run gone", pillNeutral, true
+		return "kept, run ended", pillNeutral, true
 	case "live":
 		return "run still going", pillActive, true
 	case "foreign":

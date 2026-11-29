@@ -397,7 +397,7 @@ func newLiveScreen(dir, backLabel string, back func()) *liveScreen {
 	top := backHeader(backLabel, back, filepath.Base(dir)+" · live", container.NewCenter(newPill(statusRunning, pillActive)), openFolderButton(dir))
 	v.content = container.NewBorder(
 		container.NewVBox(container.NewPadded(top), widget.NewSeparator()),
-		container.NewVBox(widget.NewSeparator(), note("This follows the record as the run writes it, so it works for a run started anywhere that writes to this folder. To stop the run, stop it where it was started.")),
+		container.NewVBox(widget.NewSeparator(), note("This reads the record as the run writes it, so it works for runs started anywhere that write to this folder. To stop the run, stop it where it was started.")),
 		nil, nil, container.NewPadded(v.live.content),
 	)
 	v.live.watch(dir)
@@ -405,9 +405,9 @@ func newLiveScreen(dir, backLabel string, back func()) *liveScreen {
 }
 
 // noFrames is what the browser tab says when a step has no frames to show.
-const noFrames = "No browser frames for this step. A step that drives Playwright shows its page here, about once a second, " +
-	"when its run was started with live browser on: runs this app starts have it, and from a terminal it is " +
-	"testease run --live-browser. Frames are shown while the step runs and are never kept in the record."
+const noFrames = "No browser frames for this step. A Playwright step shows its page here about once a second " +
+	"when live browser is on. Runs started from this app have it on; from a terminal, use " +
+	"testease run --live-browser. Frames are not saved in the record."
 
 func (v *liveView) browserPane() fyne.CanvasObject {
 	v.frame = canvas.NewImageFromResource(nil)
@@ -439,7 +439,7 @@ func (v *liveView) showFrame(s liveStep, running bool) {
 		if v.lastFrame.path != "" && !running {
 			// The step ended and its workspace went with its frames: the
 			// last one stays, said to be the last.
-			v.frameNote.SetText("The step has finished; this is the last frame it showed. Frames are not kept in the record.")
+			v.frameNote.SetText("The step has finished. This is its last frame. Frames are not saved in the record.")
 			return
 		}
 		if v.lastFrame.path == "" {

@@ -29,7 +29,7 @@ const (
 var (
 	// No Scenario column: a run id starts with its scenario by contract, and
 	// the filter matches on scenario all the same.
-	columnTitles = [columns]string{"Run", "Measured", "Status", "Latest verdict", "Target fate"}
+	columnTitles = [columns]string{"Run", "Measured", "Status", "Latest verdict", "Targets"}
 	columnWidths = [columns]float32{260, 85, 105, 240, 180}
 )
 
@@ -162,7 +162,7 @@ func newRunsView(dir string, onOpen func(dir string)) *runsView {
 		container.NewGridWrap(fyne.NewSize(140, height), v.since),
 		container.NewGridWrap(fyne.NewSize(180, height), v.filter),
 		v.clearAll, v.compare.Button, refresh)
-	footer := widget.NewLabel("Status is what the run measured. Verdicts come only from judges; a run with no verdict has not been judged yet.")
+	footer := widget.NewLabel("Status is what the run measured. Verdicts come from judges.")
 	footer.Importance = widget.LowImportance
 	footer.Wrapping = fyne.TextWrapWord
 

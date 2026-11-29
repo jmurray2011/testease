@@ -293,10 +293,28 @@ func TestARunThatBrokeBeforeAnyStepShowsWhy(t *testing.T) {
 	if got := v.outTabs.SelectedIndex(); got != 1 {
 		t.Fatalf("tab %d shown, want testease's output", got)
 	}
+	// No target came up, so there is nothing kept to clean up.
+	if !v.targets.Hidden {
+		t.Error("Kept targets offered for a run that made no target")
+	}
 	// Once: a person who goes back to the step output stays there.
 	v.outTabs.SelectIndex(0)
 	v.render()
 	if got := v.outTabs.SelectedIndex(); got != 0 {
 		t.Errorf("tab %d shown after going back, want the one chosen", got)
+	}
+}
+
+// A run whose record says a target was kept after a failure offers Kept
+// targets, so it can be cleaned up.
+func TestARunThatKeptATargetOffersKeptTargets(t *testing.T) {
+	runs := t.TempDir()
+	id := "install-check-20261123T171533Z"
+	installCheck(t, runs, id)
+	v := newJobView("run install-check", []string{"run", "install-check"}, runs, func() {}, func() {}, func(string) {})
+	v.s = jobState{Done: true, Exit: 2, RunID: id, Status: "probe-fail"}
+	v.render()
+	if v.targets.Hidden {
+		t.Error("Kept targets hidden for a run that kept its target")
 	}
 }

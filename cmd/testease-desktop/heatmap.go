@@ -166,6 +166,48 @@ func matrixVerdictLines(cells []matrixCell) []string {
 	}
 }
 
+// cellVerdict is what a matrix run's judged cells came to, as the Runs list
+// shows it in place of "not judged".
+type cellVerdict struct {
+	text string
+	kind pillKind
+}
+
+// matrixVerdict reads a matrix run's cells and says what the judged ones came
+// to. It is false when no cell has a verdict.
+func matrixVerdict(dir string) (cellVerdict, bool) {
+	d, err := browse.Open(dir)
+	if err != nil {
+		return cellVerdict{}, false
+	}
+	cells := matrixCells(d, false)
+	passed, failed := 0, 0
+	for _, c := range cells {
+		switch {
+		case !c.Present:
+		case c.Outcome == outcomePassed:
+			passed++
+		case c.Outcome == outcomeFailed:
+			failed++
+		}
+	}
+	if passed+failed == 0 {
+		return cellVerdict{}, false
+	}
+	var parts []string
+	if passed > 0 {
+		parts = append(parts, fmt.Sprintf("%d passed", passed))
+	}
+	if failed > 0 {
+		parts = append(parts, fmt.Sprintf("%d failed", failed))
+	}
+	kind := pillGood
+	if failed > 0 {
+		kind = pillBad
+	}
+	return cellVerdict{text: "cells: " + strings.Join(parts, ", "), kind: kind}, true
+}
+
 // matrixCells reads each cell of a matrix run: its own record says what it
 // came to, verdicts included. A cell a matrix judge read from the parent has
 // its verdict in the parent's verdict, which counts where the cell has none

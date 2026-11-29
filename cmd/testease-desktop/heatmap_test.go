@@ -291,3 +291,17 @@ func TestACellsPillIsNotCutOff(t *testing.T) {
 		t.Error("no cell pill on screen")
 	}
 }
+
+// A matrix run with no verdict of its own but judged cells says on the Runs
+// list what the cells came to, not "not judged".
+func TestTheRunsListSaysWhatAMatrixRunsCellsCameTo(t *testing.T) {
+	runs := t.TempDir()
+	docsCompat(t, runs)
+	v := newRunsView(runs, func(string) {})
+	if got := v.cellText(0, colVerdict); got != "cells: 1 passed, 1 failed" {
+		t.Errorf("verdict column = %q", got)
+	}
+	if _, kind, isPill := v.cell(0, colVerdict); !isPill || kind != pillBad {
+		t.Errorf("verdict column kind = %v, pill %v; want a bad pill", kind, isPill)
+	}
+}

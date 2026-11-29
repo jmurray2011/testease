@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/jmurray2011/testease/internal/browse"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -55,6 +56,8 @@ type jobView struct {
 	// showedWhy is set once the testease tab was brought forward for a run
 	// that ended with no step output to show.
 	showedWhy bool
+	// kept caches runKeptATarget once the run has finished.
+	kept *bool
 }
 
 func newJobView(title string, args []string, runsDir string, back, showTargets func(), openRun func(string)) *jobView {
@@ -200,10 +203,37 @@ func (v *jobView) keptTargets() bool {
 	case !v.s.Done || !startsTargets(v.args):
 		return false
 	case v.isRun:
-		return v.s.Status != "" && v.s.Status != string(record.StatusMeasured)
+		if v.s.Status == "" || v.s.Status == string(record.StatusMeasured) {
+			return false
+		}
+		return v.runKeptATarget()
 	default:
 		return v.s.Exit != 0
 	}
+}
+
+// runKeptATarget is whether the finished run's record says a target was left
+// standing. A run that broke before any target came up has nothing to clean
+// up, so it is not offered Kept targets. A matrix run's targets are in its
+// cells' records, and a record that cannot be read is not guessed about:
+// both are offered it. Read once, when the run has finished.
+func (v *jobView) runKeptATarget() bool {
+	if v.kept != nil {
+		return *v.kept
+	}
+	kept := true
+	if dir := v.recordDir(); dir == "" {
+		kept = false
+	} else if d, err := browse.Open(dir); err == nil && d.Cells == 0 {
+		kept = false
+		for _, t := range d.Targets {
+			if t.Fate != "released" {
+				kept = true
+			}
+		}
+	}
+	v.kept = &kept
+	return kept
 }
 
 // recordDir is the record the job is about: the one a judge job read, or the

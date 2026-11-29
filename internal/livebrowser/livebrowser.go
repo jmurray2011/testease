@@ -145,12 +145,14 @@ func Mirror(ctx context.Context, fetch Fetch, local string) {
 		if err != nil || len(body) == 0 || bytes.Equal(body, last) {
 			continue
 		}
-		about, _ := fetch(ctx, LatestAbout)
+		// The page address goes down before the frame: a viewer that finds
+		// the new frame reads it with its own address, never the one before
+		// or none.
+		if about, _ := fetch(ctx, LatestAbout); len(about) > 0 {
+			_ = writeAtomic(filepath.Join(local, "frame-remote.json"), about)
+		}
 		if writeAtomic(filepath.Join(local, "frame-remote.jpg"), body) == nil {
 			last = body
-			if len(about) > 0 {
-				_ = writeAtomic(filepath.Join(local, "frame-remote.json"), about)
-			}
 		}
 	}
 }

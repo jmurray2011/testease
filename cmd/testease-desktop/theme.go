@@ -28,11 +28,25 @@ func hex(v uint32) color.Color {
 	return color.NRGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: 0xff}
 }
 
+// tint is a see-through colour. Fyne lays the hover colour over whatever a
+// button or row already is, so an opaque one replaces the fill: a primary
+// button hovered turned the hover grey under its own light text, and the
+// sidebar's current section went unreadable under the pointer that chose it.
+func tint(v uint32, alpha uint8) color.Color {
+	return color.NRGBA{R: uint8(v >> 16), G: uint8(v >> 8), B: uint8(v), A: alpha}
+}
+
 // Both palettes are defined here and nowhere else. The light one is the
 // mockups'; the dark one keeps the same roles at the same contrast.
 //
 // Disabled is also what Fyne draws low-importance labels in - captions, counts,
 // the footer - so it is a readable grey rather than a washed-out one.
+//
+// The light error red is deeper than Fyne's, so a Stop button's white text
+// reads on it.
+//
+// Hover is a see-through tint of the primary colour, so it shades what it is
+// laid over rather than replacing it.
 //
 // Buttons get colours of their own. Left to Fyne's defaults, a button is a
 // near-background grey that reads as disabled, and a disabled one cannot be
@@ -45,9 +59,10 @@ var (
 		theme.ColorNameForeground:          hex(0x1c1d21),
 		theme.ColorNamePrimary:             hex(0x1d4ed8),
 		theme.ColorNameForegroundOnPrimary: hex(0xffffff),
+		theme.ColorNameError:               hex(0xc62828),
 		theme.ColorNameSeparator:           hex(0xe2e2e7),
 		theme.ColorNameHeaderBackground:    hex(0xfafafb),
-		theme.ColorNameHover:               hex(0xeef2fd),
+		theme.ColorNameHover:               tint(0x1d4ed8, 0x14),
 		theme.ColorNameSelection:           hex(0xe3e8f8),
 		theme.ColorNameInputBorder:         hex(0xcfd0d6),
 		theme.ColorNameDisabled:            hex(0x6b6c74),
@@ -73,7 +88,7 @@ var (
 		theme.ColorNameForegroundOnPrimary: hex(0x0b1530),
 		theme.ColorNameSeparator:           hex(0x2e3036),
 		theme.ColorNameHeaderBackground:    hex(0x1c1d22),
-		theme.ColorNameHover:               hex(0x232a3d),
+		theme.ColorNameHover:               tint(0x8aa4ff, 0x1a),
 		theme.ColorNameSelection:           hex(0x26324f),
 		theme.ColorNameInputBorder:         hex(0x3a3c44),
 		theme.ColorNameDisabled:            hex(0x8e8f98),

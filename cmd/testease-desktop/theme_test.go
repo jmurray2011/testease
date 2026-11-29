@@ -61,6 +61,7 @@ func TestEveryTextPairingReadsInBothVariants(t *testing.T) {
 		{theme.ColorNameDisabled, colorNav},
 		{theme.ColorNameDisabled, theme.ColorNameHeaderBackground},
 		{theme.ColorNameForegroundOnPrimary, theme.ColorNamePrimary},
+		{theme.ColorNameForegroundOnError, theme.ColorNameError},
 		{colorPillNeutralText, colorPillNeutral},
 		{colorPillGoodText, colorPillGood},
 		{colorPillBadText, colorPillBad},
@@ -97,6 +98,44 @@ func TestButtonsStandOutFromWhatTheySitOn(t *testing.T) {
 		bg := th.Color(theme.ColorNameBackground, variant)
 		if contrast(th.Color(theme.ColorNameDisabledButton, variant), bg) >= contrast(button, bg) {
 			t.Errorf("variant %d: a disabled button stands out as much as an enabled one", variant)
+		}
+	}
+}
+
+// over lays a colour over another the way Fyne lays the hover colour over a
+// button's fill: the over operator on alpha-premultiplied values.
+func over(under, top color.Color) color.Color {
+	dr, dg, db, da := under.RGBA()
+	sr, sg, sb, sa := top.RGBA()
+	blend := func(s, d uint32) uint16 { return uint16((s + d - d*sa/0xffff) & 0xffff) }
+	return color.RGBA64{R: blend(sr, dr), G: blend(sg, dg), B: blend(sb, db), A: blend(sa, da)}
+}
+
+// A hovered button keeps its text readable. Fyne lays the hover colour over
+// the button's fill, so an opaque hover replaced a primary button's blue -
+// and the sidebar's current section, which is one - with a pale grey under
+// white text, right under the pointer that had just chosen it.
+func TestAHoveredButtonStillReads(t *testing.T) {
+	t.Parallel()
+
+	pairs := []struct{ text, fill fyne.ThemeColorName }{
+		{theme.ColorNameForegroundOnPrimary, theme.ColorNamePrimary},
+		{theme.ColorNameForeground, theme.ColorNameButton},
+		{theme.ColorNameForegroundOnError, theme.ColorNameError},
+	}
+	th := appTheme{}
+	for _, variant := range []fyne.ThemeVariant{theme.VariantLight, theme.VariantDark} {
+		hover := th.Color(theme.ColorNameHover, variant)
+		for _, p := range pairs {
+			fill := th.Color(p.fill, variant)
+			hovered := over(fill, hover)
+			if got := contrast(th.Color(p.text, variant), hovered); got < 4.5 {
+				t.Errorf("variant %d: %s on hovered %s has contrast %.2f, want at least 4.5", variant, p.text, p.fill, got)
+			}
+		}
+		bg := th.Color(theme.ColorNameBackground, variant)
+		if contrast(over(bg, hover), bg) < 1.04 {
+			t.Errorf("variant %d: a hovered row cannot be told from one at rest", variant)
 		}
 	}
 }

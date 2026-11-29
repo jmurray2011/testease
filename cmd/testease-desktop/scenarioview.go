@@ -93,18 +93,18 @@ type scenarioView struct {
 	ctx      scenarioContext
 	manifest *scenario.Manifest
 
-	params  map[string]*widget.Entry
-	axes    map[string]bool
-	picks   map[string]*axisPick
-	target  *widget.SelectEntry
-	keep    *widget.Check
-	extra   *widget.Entry
-	preset  *widget.Select
+	params map[string]*widget.Entry
+	axes   map[string]bool
+	picks  map[string]*axisPick
+	target *widget.SelectEntry
+	keep   *widget.Check
+	extra  *widget.Entry
+	preset *widget.Select
 	// removePreset deletes the chosen preset; it is off while none is chosen.
 	removePreset *widget.Button
-	filled  *widget.Label
-	problem *widget.Label
-	content fyne.CanvasObject
+	filled       *widget.Label
+	problem      *widget.Label
+	content      fyne.CanvasObject
 }
 
 func newScenarioView(ctx scenarioContext, back func()) (*scenarioView, error) {

@@ -273,3 +273,30 @@ func TestAStoppedBatchOffersItsKeptTargets(t *testing.T) {
 		t.Error("Kept targets on a judge, which starts no targets")
 	}
 }
+
+// A run that broke before its first step - an infra-fail resolving a host -
+// wrote a record but has no step output: the reason is in testease's own
+// output, so that tab comes forward rather than an empty one saying no step
+// is running.
+func TestARunThatBrokeBeforeAnyStepShowsWhy(t *testing.T) {
+	runs := t.TempDir()
+	id := "hello-20261129T162021Z"
+	if err := os.MkdirAll(filepath.Join(runs, id), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(runs, id, "events.jsonl"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v := newJobView("run hello", []string{"run", "hello"}, runs, func() {}, func() {}, func(string) {})
+	v.s = jobState{Done: true, Exit: 1, RunID: id, Status: "infra-fail", Log: "resolve host \"box\": no docker daemon\n"}
+	v.render()
+	if got := v.outTabs.SelectedIndex(); got != 1 {
+		t.Fatalf("tab %d shown, want testease's output", got)
+	}
+	// Once: a person who goes back to the step output stays there.
+	v.outTabs.SelectIndex(0)
+	v.render()
+	if got := v.outTabs.SelectedIndex(); got != 0 {
+		t.Errorf("tab %d shown after going back, want the one chosen", got)
+	}
+}

@@ -52,6 +52,9 @@ type jobView struct {
 	// record is set for a job about a record already on disk, like a judge.
 	record   string
 	lastLogN int
+	// showedWhy is set once the testease tab was brought forward for a run
+	// that ended with no step output to show.
+	showedWhy bool
 }
 
 func newJobView(title string, args []string, runsDir string, back, showTargets func(), openRun func(string)) *jobView {
@@ -135,10 +138,15 @@ func (v *jobView) render() {
 		v.targets.Show()
 	}
 	if v.live != nil {
-		if dir := v.recordDir(); dir != "" {
+		dir := v.recordDir()
+		if dir != "" {
 			v.live.watch(dir)
-		} else if v.s.Done && v.outTabs.SelectedIndex() == 0 {
-			// It ended without a record: why is in testease's output.
+		}
+		// It ended without a record, or before any step ran - an infra-fail
+		// resolving a host, say: there is no step output to watch, and why is
+		// in testease's output. Shown once, so a person can go back.
+		if v.s.Done && !v.showedWhy && (dir == "" || len(v.s.Steps) == 0) {
+			v.showedWhy = true
 			v.outTabs.SelectIndex(1)
 		}
 	}

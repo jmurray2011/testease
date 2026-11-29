@@ -1,6 +1,6 @@
 # Configuration
 
-There is no config file. Flags are the interface; environment variables set
+There is no config file. Use flags; environment variables set
 operator defaults and connection setup you would otherwise retype. Precedence is
 `flag > TESTEASE_* > built-in default`.
 

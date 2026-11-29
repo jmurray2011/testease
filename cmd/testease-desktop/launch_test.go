@@ -93,6 +93,10 @@ func TestAPresetFillsTheFormOnlyWhenPicked(t *testing.T) {
 	test.NewTempApp(t)
 	root := sweepRoot(t)
 	v := openSweep(t, root, nil)
+	// Nothing saved yet: nothing to pick, nothing to delete.
+	if !v.preset.Disabled() || !v.removePreset.Disabled() {
+		t.Error("preset picker or Delete is on with no presets saved")
+	}
 	v.params["image"].SetText("debian:13-slim")
 	v.params["api_token"].SetText("hunter2")
 	v.picks["version"].checks.SetSelected([]string{"7.3.0"})
@@ -106,7 +110,13 @@ func TestAPresetFillsTheFormOnlyWhenPicked(t *testing.T) {
 	if !slices.Contains(again.preset.Options, "nightly on 7.3") {
 		t.Fatalf("presets %q", again.preset.Options)
 	}
+	if !again.removePreset.Disabled() {
+		t.Error("Delete is on before a preset is picked")
+	}
 	again.preset.SetSelected("nightly on 7.3")
+	if again.removePreset.Disabled() {
+		t.Error("Delete is off with a preset picked")
+	}
 	if again.params["image"].Text != "debian:13-slim" || again.extra.Text != "--docker-context=remote" {
 		t.Errorf("filled image %q extra %q", again.params["image"].Text, again.extra.Text)
 	}
@@ -118,6 +128,9 @@ func TestAPresetFillsTheFormOnlyWhenPicked(t *testing.T) {
 		t.Errorf("a secret came back from a preset")
 	}
 	again.deletePreset("nightly on 7.3")
+	if !again.removePreset.Disabled() {
+		t.Error("Delete is still on after the preset went")
+	}
 	if slices.Contains(openSweep(t, root, nil).preset.Options, "nightly on 7.3") {
 		t.Error("a deleted preset is still offered")
 	}

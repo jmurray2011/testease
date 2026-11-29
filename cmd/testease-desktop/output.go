@@ -83,6 +83,10 @@ var (
 	currentStyle = &widget.CustomTextGridStyle{BGColor: nil}
 )
 
+// searchMinWidth keeps the search box wide enough to type in when the window
+// is narrow; the screen scrolls sideways before it shrinks further.
+const searchMinWidth = 200
+
 func newOutputSearch(grid func() (*widget.TextGrid, *container.Scroll)) *outputSearch {
 	s := &outputSearch{grid: grid, entry: widget.NewEntry(), found: widget.NewLabel("")}
 	s.entry.SetPlaceHolder("Search output")
@@ -100,7 +104,7 @@ func newOutputSearch(grid func() (*widget.TextGrid, *container.Scroll)) *outputS
 	s.next = widget.NewButtonWithIcon("", theme.MoveDownIcon(), func() { s.step(1) })
 	s.trouble = widget.NewButtonWithIcon("First error", theme.ErrorIcon(), s.jumpToTrouble)
 	s.bar = container.NewBorder(nil, nil, nil,
-		container.NewHBox(container.NewGridWrap(fyne.NewSize(90, s.entry.MinSize().Height), s.found), s.prev, s.next, s.trouble), s.entry)
+		container.NewHBox(container.NewGridWrap(fyne.NewSize(90, s.entry.MinSize().Height), s.found), s.prev, s.next, s.trouble), atLeast(searchMinWidth, s.entry))
 	return s
 }
 

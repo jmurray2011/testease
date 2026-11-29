@@ -28,7 +28,7 @@ func renderCmd() *cobra.Command {
 	cmd.Flags().String("preset", "", "named view recorded by the scenario; cannot be combined with --view or --fact")
 	cmd.Flags().StringP("output", "o", "text", "text, json or html")
 	cmd.Flags().StringArray("fact", nil,
-		"show only these fact keys (repeatable, or comma-separated); a key nothing recorded renders absent")
+		"show only these fact keys (repeatable, or comma-separated); a key with no reading shows as absent")
 	return cmd
 }
 
@@ -133,7 +133,7 @@ func validateRenderRequest(view, output string, facts []string, records int) err
 	// meta rebuilds run.json. There is no table in it to lay out, so asking for
 	// a page and being handed that file would be a silently different answer.
 	if view == "meta" && output == "html" {
-		return fmt.Errorf("the meta view rebuilds run.json; there is no page to make of it")
+		return fmt.Errorf("the meta view only rebuilds run.json and cannot be written as a page")
 	}
 
 	// A narrowing nothing can act on is a flag that did nothing, and silence

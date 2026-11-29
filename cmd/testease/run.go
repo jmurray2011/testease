@@ -50,7 +50,7 @@ func runCmd() *cobra.Command {
 		"docker context for one-shot Windows cells; the ordinary docker context by default")
 	addInstrumentFlags(cmd)
 	cmd.Flags().String("win-memory", envOr("TESTEASE_WIN_MEMORY", "6g"),
-		"memory each one-shot cell gets; Windows containers are not small")
+		"memory for each one-shot Windows cell")
 	cmd.Flags().String("store", envOr("TESTEASE_STORE", ""),
 		"artifact store that @store: axes are discovered from")
 	cmd.Flags().String("aws-profile", os.Getenv("TESTEASE_AWS_PROFILE"),

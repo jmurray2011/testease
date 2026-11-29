@@ -46,7 +46,7 @@ func (Compare) Version() string { return "1" }
 // rather than a pass: a judge with no subjects would otherwise report success
 // over evidence it never looked at, which is the exact shape of a control that
 // cannot fail.
-var ErrNoSubjects = errors.New("compare names no keys: a judge with no subjects would pass by looking at nothing")
+var ErrNoSubjects = errors.New("compare names no keys to check")
 
 // Judge reads the record and reaches a verdict.
 func (c Compare) Judge(rec *record.Record) (Result, error) {
@@ -70,7 +70,7 @@ func (c Compare) Judge(rec *record.Record) (Result, error) {
 		if _, both := result.Steps[key]; both {
 			result.Steps[key] = StepVerdict{
 				Verdict: Unverifiable,
-				Because: []string{key + ": declared as both same and differ, so no reading of it can settle anything"},
+				Because: []string{key + ": declared as both same and differ"},
 			}
 			continue
 		}

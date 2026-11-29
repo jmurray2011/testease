@@ -575,7 +575,7 @@ func capabilities(plan *scenario.Plan, table []Backend) Check {
 
 	requirements := plan.HostRequirements()
 	if len(requirements) == 0 {
-		return Check{Name: name, Status: OK, Found: "the scenario requires nothing of its hosts"}
+		return Check{Name: name, Status: OK, Found: "the scenario requires no host capabilities"}
 	}
 	if len(table) == 0 {
 		return Check{
@@ -674,7 +674,7 @@ func drive(ctx context.Context, plan *scenario.Plan, runsDir string, d Docker) C
 		}
 	}
 	if len(steps) == 0 {
-		return Check{Name: name, Status: OK, Found: "the scenario drives nothing beside its target"}
+		return Check{Name: name, Status: OK, Found: "the scenario has no drive steps"}
 	}
 	if d == nil {
 		return Check{

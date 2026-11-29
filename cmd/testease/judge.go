@@ -258,7 +258,7 @@ func checkPromotionFlags(cmd *cobra.Command) error {
 	if forced && !asked {
 		// Silently ignoring the flag would let someone believe they accepted
 		// a hold when nothing moved.
-		return fmt.Errorf("--force-baseline does nothing on its own: it qualifies --promote on the baseline judge")
+		return fmt.Errorf("--force-baseline only works with --promote on the baseline judge")
 	}
 	return nil
 }

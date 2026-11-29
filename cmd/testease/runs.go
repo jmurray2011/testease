@@ -14,11 +14,9 @@ import (
 func runsCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "runs",
-		Short: "the records under the runs directory, newest last",
-		Long: "Scenarios and standing targets can both be listed; the records could only be\n" +
-			"found with ls. This reads each one's own events for what it is, rather than\n" +
-			"parsing its name: a run id carries a scenario and a timestamp by contract, and\n" +
-			"a directory somebody renamed still answers for itself.",
+		Short: "list the records under the runs directory, newest last",
+		Long: "List the records under the runs directory. Each record is identified from its\n" +
+			"own events, not its folder name, so a renamed folder is still listed correctly.",
 		Args: cobra.NoArgs,
 		RunE: doRuns,
 	}

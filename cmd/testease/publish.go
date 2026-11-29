@@ -269,5 +269,5 @@ func incomplete(plan publish.Plan) error {
 type corpusError struct{ missing, defects int }
 
 func (e *corpusError) Error() string {
-	return fmt.Sprintf("the corpus cites %d record(s) nobody can reach and has %d defect(s)", e.missing, e.defects)
+	return fmt.Sprintf("the findings cite %d record(s) that could not be found and have %d defect(s)", e.missing, e.defects)
 }

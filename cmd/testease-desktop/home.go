@@ -390,7 +390,7 @@ func (r *stripRenderer) MinSize() fyne.Size {
 func (r *stripRenderer) Refresh() {
 	for i, c := range r.cells {
 		if i < len(r.s.points) {
-			c.FillColor = outcomeColor(r.s.points[i].Outcome)
+			paintOutcome(c, r.s.points[i].Outcome)
 			c.Show()
 		} else {
 			c.Hide()
@@ -423,9 +423,23 @@ func outcomeColor(o outcome) color.Color {
 	}
 }
 
+// paintOutcome fills a swatch, strip cell or bar for an outcome. What no judge
+// decided is a shade barely off the background in either variant, so it gets
+// an outline too: without one the legend's "not judged" swatch and an unjudged
+// run in a strip all but vanished.
+func paintOutcome(r *canvas.Rectangle, o outcome) {
+	r.FillColor = outcomeColor(o)
+	r.StrokeWidth = 0
+	if o != outcomePassed && o != outcomeFailed && o != outcomeBroken {
+		r.StrokeColor = theme.Color(theme.ColorNameDisabled)
+		r.StrokeWidth = 1
+	}
+}
+
 func legend() fyne.CanvasObject {
 	item := func(o outcome, text string) fyne.CanvasObject {
-		sw := canvas.NewRectangle(outcomeColor(o))
+		sw := canvas.NewRectangle(nil)
+		paintOutcome(sw, o)
 		sw.CornerRadius = 2
 		sw.SetMinSize(fyne.NewSize(stripCell-3, stripCell-3))
 		l := widget.NewLabel(text)
@@ -559,6 +573,8 @@ func (r *daysRenderer) place() {
 			y -= h
 			stack[j].Move(fyne.NewPos(x, y))
 			stack[j].Resize(fyne.NewSize(bar, h))
+			// An outlined segment with no runs would still draw its outline.
+			stack[j].Hidden = n == 0
 		}
 		r.counts[i].Move(fyne.NewPos(slot*float32(i), y-chartLabelHeight))
 		r.counts[i].Resize(fyne.NewSize(slot, chartLabelHeight))
@@ -572,7 +588,7 @@ func (r *daysRenderer) place() {
 func (r *daysRenderer) MinSize() fyne.Size { return fyne.NewSize(chartDays*24, 130) }
 
 func (r *daysRenderer) Refresh() {
-	colors := [4]color.Color{outcomeColor(outcomePassed), outcomeColor(outcomeFailed), outcomeColor(outcomeBroken), outcomeColor(outcomeUnjudged)}
+	outcomes := [4]outcome{outcomePassed, outcomeFailed, outcomeBroken, outcomeUnjudged}
 	muted := theme.Color(theme.ColorNameDisabled)
 	for i, stack := range r.bars {
 		var d dayCount
@@ -580,7 +596,7 @@ func (r *daysRenderer) Refresh() {
 			d = r.c.days[i]
 		}
 		for j := range stack {
-			stack[j].FillColor = colors[j]
+			paintOutcome(stack[j], outcomes[j])
 			stack[j].Refresh()
 		}
 		r.counts[i].Text = ""

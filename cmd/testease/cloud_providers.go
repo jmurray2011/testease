@@ -11,10 +11,10 @@ import (
 	"github.com/jmurray2011/testease/internal/target"
 )
 
-func cloudProviders(binding awsAccountBinding, runID, runner, transferStore string, log *slog.Logger) map[string]target.Provider {
+func cloudProviders(binding awsAccountBinding, runID, runner string, transfer ssmTransfer, log *slog.Logger) map[string]target.Provider {
 	client := ssmbackend.Client{
 		Profile: binding.Profile, Region: binding.Region,
-		TransferStore: transferStore, Log: log,
+		TransferStore: transfer.Store, TransferCache: transfer.Cache, Log: log,
 	}
 	driver := ec2.Driver{CLI: client, Profile: binding.Profile, Region: binding.Region}
 	provider := provisioned.New(provisioned.Options{

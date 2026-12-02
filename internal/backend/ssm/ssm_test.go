@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -495,5 +497,58 @@ func TestOnlyOneWellFormedDigestIsAccepted(t *testing.T) {
 		if _, err := parseDigest(bad); err == nil {
 			t.Errorf("parseDigest(%q) accepted", bad)
 		}
+	}
+}
+
+// A cached transfer is named by its content, so a later run, or another cell
+// of the same run, finds it in the store and does not upload it again.
+func cachedTransferCalls(t *testing.T, cached string) (string, []string) {
+	t.Helper()
+	calls := t.TempDir() + "/calls"
+	fake := fakeexec.Program(t, "aws", "aws-transfer", map[string]string{"calls": calls, "cached": cached})
+	c := Client{Profile: "lab", Region: "us-east-2", Bin: fake, TransferStore: "s3://lab-media/scratch/", TransferCache: true}
+	body := []byte("installer bytes")
+	uri, err := c.ensureCached(t.Context(), bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("s3://lab-media/scratch/testease-cache/sha256/%x", sha256.Sum256(body)); uri != want {
+		t.Errorf("cached object = %q, want %q", uri, want)
+	}
+	raw, err := os.ReadFile(calls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return uri, strings.Split(strings.TrimSpace(string(raw)), "\n")
+}
+
+func TestACachedTransferAlreadyInTheStoreIsNotUploaded(t *testing.T) {
+	t.Parallel()
+	uri, calls := cachedTransferCalls(t, "yes")
+	for _, line := range calls {
+		if strings.Contains(line, " s3 cp ") || strings.Contains(line, " s3 rm ") {
+			t.Errorf("cached object was rewritten or removed: %q", line)
+		}
+	}
+	key := strings.TrimPrefix(uri, "s3://lab-media/")
+	if !strings.Contains(strings.Join(calls, "\n"), "--bucket lab-media --key "+key) {
+		t.Errorf("no head-object for %s in %q", key, calls)
+	}
+}
+
+func TestACachedTransferMissingFromTheStoreIsUploadedOnceUnderItsDigest(t *testing.T) {
+	t.Parallel()
+	uri, calls := cachedTransferCalls(t, "no")
+	uploads := 0
+	for _, line := range calls {
+		if strings.Contains(line, " s3 cp - "+uri) {
+			uploads++
+		}
+		if strings.Contains(line, " s3 rm ") {
+			t.Errorf("cached object was removed: %q", line)
+		}
+	}
+	if uploads != 1 {
+		t.Errorf("uploads = %d, want 1 in %q", uploads, calls)
 	}
 }

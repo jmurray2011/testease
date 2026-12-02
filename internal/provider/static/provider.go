@@ -43,6 +43,9 @@ type SSM struct {
 	// TransferStore is a temporary s3:// handoff for declared media too large
 	// to fit in one Systems Manager command document.
 	TransferStore string
+
+	// TransferCache keeps that media under its SHA-256 for later runs.
+	TransferCache bool
 }
 
 // WinRM is how to reach Windows machines that stay up between steps.
@@ -138,7 +141,7 @@ func (p *Provider) Resolve(ctx context.Context, spec target.Spec) (target.Target
 	case "ssm":
 		client := ssmbackend.Client{
 			Profile: p.opt.SSM.Profile, Region: p.opt.SSM.Region,
-			TransferStore: p.opt.SSM.TransferStore, Log: p.opt.Log,
+			TransferStore: p.opt.SSM.TransferStore, TransferCache: p.opt.SSM.TransferCache, Log: p.opt.Log,
 		}
 		instance, err := client.Describe(ctx, spec.Address)
 		if err != nil {

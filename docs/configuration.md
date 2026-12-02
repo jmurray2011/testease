@@ -25,6 +25,7 @@ These environment variables set paths and defaults:
     TESTEASE_AWS_PROFILE     AWS profile for SSM, EC2 and ECS hosts
     TESTEASE_AWS_REGION      AWS region for SSM, EC2 and ECS hosts
     TESTEASE_SSM_TRANSFER_STORE temporary store for large SSM media
+    TESTEASE_SSM_TRANSFER_CACHE 1 keeps that media under its SHA-256 for later runs
     TESTEASE_WINRM_USER      user for hosts dialled over WinRM
     TESTEASE_WINRM_PASSWORD_FILE password file for WinRM hosts
     TESTEASE_SSH_USER        user for hosts dialled over SSH

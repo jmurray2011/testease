@@ -337,6 +337,14 @@ uses terminating PowerShell errors and retains one diagnostic line, so a
 missing or unreadable staged path is reported as an error instead of an empty
 hash.
 
+With `--ssm-transfer-cache` (or `TESTEASE_SSM_TRANSFER_CACHE=1`) the object
+is not temporary: it is stored as `testease-cache/sha256/<digest>` under the
+transfer store and left there. A later run, or another cell of the same run,
+finds the digest already present and skips the upload, so a large installer
+crosses from the runner once rather than once per cell per run. The target
+still hashes what it downloaded. Remove cached objects, or give the store a
+lifecycle rule, when they are no longer wanted.
+
 For a static target, a declared input of at least 64 MiB with a SHA-256 may
 already be present at its destination (for example, an installer retained in a
 short-lived VM image). Testease hashes that resident file first and skips the

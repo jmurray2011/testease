@@ -2,6 +2,7 @@ package ssm
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -27,6 +28,14 @@ func fakeAWSTransfer(c fakeexec.Call) int {
 	_, _ = fmt.Fprintln(f, strings.Join(c.Args, " "))
 	_ = f.Close()
 	switch joined := c.Joined(); {
+	case strings.Contains(joined, "head-object"):
+		if c.Params["cached"] != "yes" {
+			_, _ = fmt.Fprintln(c.Stderr, "An error occurred (404) when calling the HeadObject operation: Not Found")
+			return 254
+		}
+		_, _ = fmt.Fprintln(c.Stdout, "{}")
+	case strings.Contains(joined, " s3 cp "):
+		_, _ = io.Copy(io.Discard, c.Stdin)
 	case strings.Contains(joined, "get-bucket-location"):
 		_, _ = fmt.Fprintln(c.Stdout, "None")
 	case strings.Contains(joined, "presign"):

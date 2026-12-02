@@ -16,6 +16,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -26,6 +27,7 @@ import (
 	"log/slog"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jmurray2011/testease/internal/target"
@@ -75,6 +77,13 @@ type Client struct {
 	// declared media to a managed instance. Each object is removed immediately
 	// after the instance finishes downloading it.
 	TransferStore string
+
+	// TransferCache keeps large media in the transfer store under its SHA-256
+	// (testease-cache/sha256/<digest>) instead of removing it after the
+	// download. A later run, or another cell of the same run, then finds it
+	// there and does not upload it again. The instance still verifies the
+	// digest of what it downloaded. The objects stay until removed.
+	TransferCache bool
 
 	// Bin is the aws executable. Empty means "aws" on PATH.
 	Bin string
@@ -648,6 +657,56 @@ func (s *Session) remoteSize(ctx context.Context, remote string) (int, error) {
 	return size, nil
 }
 
+// SHA256 hashes a file where it lies on the instance. Staged media is checked
+// this way: reading an installer back through Fetch moves it in small base64
+// chunks, which takes hours for a gigabyte.
+func (s *Session) SHA256(ctx context.Context, remote string) (string, error) {
+	var out, errOut bytes.Buffer
+	result, err := s.send(ctx, sha256Command(s.Instance.Platform, remote), target.RunOpts{Stdout: &out, Stderr: &errOut})
+	if err != nil {
+		return "", fmt.Errorf("hash %s on %s: %w", remote, s.Instance.ID, err)
+	}
+	if result.RC != 0 {
+		return "", fmt.Errorf("hash %s on %s: exit %d: %s", remote, s.Instance.ID, result.RC, firstLine(errOut.String()))
+	}
+	digest, err := parseDigest(out.String())
+	if err != nil {
+		return "", fmt.Errorf("hash %s on %s: %w", remote, s.Instance.ID, err)
+	}
+	return digest, nil
+}
+
+func sha256Command(platform, remote string) string {
+	if strings.EqualFold(platform, "Windows") {
+		return fmt.Sprintf("$ErrorActionPreference = 'Stop'\nWrite-Output (Get-FileHash -Algorithm SHA256 -LiteralPath %s -ErrorAction Stop).Hash",
+			powershellQuote(remote))
+	}
+	return fmt.Sprintf("set -e\nsha256sum -- %s | cut -d' ' -f1", shellQuote(remote))
+}
+
+// parseDigest accepts exactly one SHA-256 in hex, surrounding blank lines aside.
+func parseDigest(out string) (string, error) {
+	var lines []string
+	for _, line := range strings.Split(out, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) != 1 {
+		return "", fmt.Errorf("expected one digest, got %d lines", len(lines))
+	}
+	decoded, err := hex.DecodeString(lines[0])
+	if err != nil || len(decoded) != sha256.Size {
+		return "", errors.New("the target returned an invalid SHA-256")
+	}
+	return strings.ToLower(lines[0]), nil
+}
+
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+	return strings.TrimSpace(line)
+}
+
 func fetchChunkCommand(platform, remote string, offset, count int) string {
 	if strings.EqualFold(platform, "Windows") {
 		return fmt.Sprintf(`$f = [IO.File]::OpenRead(%s)
@@ -675,6 +734,9 @@ func (s *Session) Put(ctx context.Context, local io.Reader, remote string, mode 
 	}
 	if len(body) > InlinePutLimit {
 		if s.Client.TransferStore != "" {
+			if seeker, ok := local.(io.ReadSeeker); ok && s.Client.TransferCache {
+				return s.putViaCache(ctx, seeker, remote, mode)
+			}
 			return s.putViaS3(ctx, io.MultiReader(bytes.NewReader(body), local), remote, mode)
 		}
 		return fmt.Errorf(
@@ -746,6 +808,71 @@ func (s *Session) putViaS3(ctx context.Context, local io.Reader, remote string, 
 		return fmt.Errorf("download temporary media on %s: exit %d", s.Instance.ID, run.RC)
 	}
 	return nil
+}
+
+// putViaCache stages media through the content-addressed cache: upload only
+// when the store does not already hold these bytes, and leave the object for
+// the next run.
+func (s *Session) putViaCache(ctx context.Context, local io.ReadSeeker, remote string, mode fs.FileMode) error {
+	uri, err := s.Client.ensureCached(ctx, local)
+	if err != nil {
+		return err
+	}
+	url, err := s.Client.presignTransfer(ctx, uri)
+	if err != nil {
+		return err
+	}
+	token, err := transferToken()
+	if err != nil {
+		return fmt.Errorf("name temporary download: %w", err)
+	}
+	run, err := s.send(ctx, downloadCommand(s.Instance.Platform, url, remote, mode, token), target.RunOpts{Stdout: io.Discard, Stderr: io.Discard})
+	if err != nil {
+		return fmt.Errorf("download cached media on %s: %w", s.Instance.ID, err)
+	}
+	if run.RC != 0 {
+		return fmt.Errorf("download cached media on %s: exit %d", s.Instance.ID, run.RC)
+	}
+	return nil
+}
+
+// cacheLocks serializes uploads of the same object, so parallel cells staging
+// one installer upload it once and the others find it.
+var cacheLocks sync.Map
+
+// ensureCached makes sure the store holds local's bytes under their digest
+// and returns that object's URI.
+func (c Client) ensureCached(ctx context.Context, local io.ReadSeeker) (string, error) {
+	if _, err := local.Seek(0, io.SeekStart); err != nil {
+		return "", fmt.Errorf("rewind media to hash it: %w", err)
+	}
+	sum := sha256.New()
+	if _, err := io.Copy(sum, local); err != nil {
+		return "", fmt.Errorf("hash media for the transfer cache: %w", err)
+	}
+	if _, err := local.Seek(0, io.SeekStart); err != nil {
+		return "", fmt.Errorf("rewind media to upload it: %w", err)
+	}
+	base, err := transferURI(c.TransferStore, "")
+	if err != nil {
+		return "", err
+	}
+	uri := strings.TrimSuffix(base, "testease-transfer/") + "testease-cache/sha256/" + hex.EncodeToString(sum.Sum(nil))
+
+	lock, _ := cacheLocks.LoadOrStore(uri, &sync.Mutex{})
+	lock.(*sync.Mutex).Lock()
+	defer lock.(*sync.Mutex).Unlock()
+
+	rest, _ := strings.CutPrefix(uri, "s3://")
+	bucket, key, _ := strings.Cut(rest, "/")
+	if _, err := c.Output(ctx, "s3api", "head-object", "--bucket", bucket, "--key", key); err == nil {
+		c.log().Info("transfer cache hit; upload skipped", "object", uri)
+		return uri, nil
+	}
+	if _, err := c.output(ctx, local, "s3", "cp", "-", uri, "--only-show-errors"); err != nil {
+		return "", fmt.Errorf("upload media to the transfer cache: %w", err)
+	}
+	return uri, nil
 }
 
 // presignTransfer signs a download URL for a staged object. The URL is

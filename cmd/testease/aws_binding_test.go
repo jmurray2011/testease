@@ -11,7 +11,7 @@ import (
 func TestCloudProvidersRegistersEC2AndECS(t *testing.T) {
 	t.Parallel()
 	providers := cloudProviders(awsAccountBinding{Profile: "fictional-profile", Region: "us-east-1"},
-		"run-fictional", "operator@workstation", "", slog.Default())
+		"run-fictional", "operator@workstation", ssmTransfer{}, slog.Default())
 	if providers["ec2"] == nil {
 		t.Fatal("EC2 was not registered as a target provider")
 	}

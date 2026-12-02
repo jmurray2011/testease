@@ -257,22 +257,45 @@ func (t *createdTarget) Stage(ctx context.Context, items []target.Media) error {
 		if declared := strings.TrimPrefix(strings.ToLower(item.SHA256), "sha256:"); declared != "" && declared != want {
 			return fmt.Errorf("local media %s changed since input resolution", item.Source)
 		}
-		remote, err := session.Fetch(ctx, item.Dest)
+		got, err := stagedSHA256(ctx, session, item.Dest)
 		if err != nil {
-			return fmt.Errorf("read staged media %s: %w", item.Dest, err)
+			return err
 		}
-		remoteHash := sha256.New()
-		_, hashErr = io.Copy(remoteHash, remote)
-		closeErr = remote.Close()
-		if hashErr != nil {
-			return hashErr
-		}
-		if closeErr != nil {
-			return closeErr
-		}
-		if got := hex.EncodeToString(remoteHash.Sum(nil)); got != want {
+		if got != want {
 			return fmt.Errorf("staged media %s differs from source (sha256 %s, want %s)", item.Dest, got, want)
 		}
 	}
 	return nil
+}
+
+// targetDigester is a session that can hash a file where it lies.
+type targetDigester interface {
+	SHA256(ctx context.Context, path string) (string, error)
+}
+
+// stagedSHA256 hashes staged media on the target when the session can, and
+// otherwise reads it back across the target boundary. Over SSM a read-back
+// moves the file in small base64 chunks, which takes hours for an installer.
+func stagedSHA256(ctx context.Context, session target.Session, remote string) (string, error) {
+	if d, ok := session.(targetDigester); ok {
+		got, err := d.SHA256(ctx, remote)
+		if err != nil {
+			return "", fmt.Errorf("hash staged media %s: %w", remote, err)
+		}
+		return strings.ToLower(strings.TrimSpace(got)), nil
+	}
+	file, err := session.Fetch(ctx, remote)
+	if err != nil {
+		return "", fmt.Errorf("read staged media %s: %w", remote, err)
+	}
+	sum := sha256.New()
+	_, copyErr := io.Copy(sum, file)
+	closeErr := file.Close()
+	if copyErr != nil {
+		return "", copyErr
+	}
+	if closeErr != nil {
+		return "", closeErr
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
 }

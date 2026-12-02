@@ -58,6 +58,8 @@ func runCmd() *cobra.Command {
 	cmd.Flags().String("aws-region", os.Getenv("TESTEASE_AWS_REGION"), "AWS region for SSM, EC2 and ECS hosts")
 	cmd.Flags().String("ssm-transfer-store", os.Getenv("TESTEASE_SSM_TRANSFER_STORE"),
 		"temporary s3:// bucket or prefix used to stage large media onto SSM hosts")
+	cmd.Flags().Bool("ssm-transfer-cache", os.Getenv("TESTEASE_SSM_TRANSFER_CACHE") == "1",
+		"keep large media in the transfer store under its SHA-256 and skip the upload when it is already there")
 	cmd.Flags().String("statefile-dir", envOr("TESTEASE_STATEFILE_DIR", ""),
 		"where an external provisioner keeps its state files")
 	cmd.Flags().String("winrm-user", os.Getenv("TESTEASE_WINRM_USER"), "user for hosts dialled over WinRM")
@@ -241,7 +243,7 @@ func doRun(cmd *cobra.Command, args []string) error {
 		RunID: runID, Runner: runnerid.Runner(),
 	})
 	configuredProviders := providers(docker, oneShot, stat, state, endpoint)
-	for name, provider := range cloudProviders(binding, runID, runnerid.Runner(), flagString(cmd, "ssm-transfer-store"), log) {
+	for name, provider := range cloudProviders(binding, runID, runnerid.Runner(), transferSettings(cmd), log) {
 		configuredProviders[name] = provider
 	}
 	var provision map[string]string
@@ -569,6 +571,7 @@ func staticProvider(cmd *cobra.Command, runID string, log *slog.Logger, printIns
 			Profile:       binding.Profile,
 			Region:        binding.Region,
 			TransferStore: flagString(cmd, "ssm-transfer-store"),
+			TransferCache: transferSettings(cmd).Cache,
 		},
 		WinRM: static.WinRM{
 			User:     flagString(cmd, "winrm-user"),
@@ -696,4 +699,16 @@ func windowsDockerContext(cmd *cobra.Command) string {
 		return context
 	}
 	return flagString(cmd, "docker-context")
+}
+
+// ssmTransfer is how large media reaches SSM hosts: the s3:// store and
+// whether objects stay there, named by digest, for later runs.
+type ssmTransfer struct {
+	Store string
+	Cache bool
+}
+
+func transferSettings(cmd *cobra.Command) ssmTransfer {
+	cache, _ := cmd.Flags().GetBool("ssm-transfer-cache")
+	return ssmTransfer{Store: flagString(cmd, "ssm-transfer-store"), Cache: cache}
 }

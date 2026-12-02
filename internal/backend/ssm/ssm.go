@@ -16,6 +16,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -646,6 +647,56 @@ func (s *Session) remoteSize(ctx context.Context, remote string) (int, error) {
 		return 0, fmt.Errorf("read size of %s on %s: invalid size %q", remote, s.Instance.ID, strings.TrimSpace(out.String()))
 	}
 	return size, nil
+}
+
+// SHA256 hashes a file where it lies on the instance. Staged media is checked
+// this way: reading an installer back through Fetch moves it in small base64
+// chunks, which takes hours for a gigabyte.
+func (s *Session) SHA256(ctx context.Context, remote string) (string, error) {
+	var out, errOut bytes.Buffer
+	result, err := s.send(ctx, sha256Command(s.Instance.Platform, remote), target.RunOpts{Stdout: &out, Stderr: &errOut})
+	if err != nil {
+		return "", fmt.Errorf("hash %s on %s: %w", remote, s.Instance.ID, err)
+	}
+	if result.RC != 0 {
+		return "", fmt.Errorf("hash %s on %s: exit %d: %s", remote, s.Instance.ID, result.RC, firstLine(errOut.String()))
+	}
+	digest, err := parseDigest(out.String())
+	if err != nil {
+		return "", fmt.Errorf("hash %s on %s: %w", remote, s.Instance.ID, err)
+	}
+	return digest, nil
+}
+
+func sha256Command(platform, remote string) string {
+	if strings.EqualFold(platform, "Windows") {
+		return fmt.Sprintf("$ErrorActionPreference = 'Stop'\nWrite-Output (Get-FileHash -Algorithm SHA256 -LiteralPath %s -ErrorAction Stop).Hash",
+			powershellQuote(remote))
+	}
+	return fmt.Sprintf("set -e\nsha256sum -- %s | cut -d' ' -f1", shellQuote(remote))
+}
+
+// parseDigest accepts exactly one SHA-256 in hex, surrounding blank lines aside.
+func parseDigest(out string) (string, error) {
+	var lines []string
+	for _, line := range strings.Split(out, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	if len(lines) != 1 {
+		return "", fmt.Errorf("expected one digest, got %d lines", len(lines))
+	}
+	decoded, err := hex.DecodeString(lines[0])
+	if err != nil || len(decoded) != sha256.Size {
+		return "", errors.New("the target returned an invalid SHA-256")
+	}
+	return strings.ToLower(lines[0]), nil
+}
+
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
+	return strings.TrimSpace(line)
 }
 
 func fetchChunkCommand(platform, remote string, offset, count int) string {

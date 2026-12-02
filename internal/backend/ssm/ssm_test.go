@@ -471,3 +471,29 @@ func TestATransferIsSignedForTheBucketsRegionNotTheRunsRegion(t *testing.T) {
 		t.Errorf("presign call = %q lost the account", presign)
 	}
 }
+
+func TestStagedMediaIsHashedWhereItLies(t *testing.T) {
+	t.Parallel()
+	win := sha256Command("Windows", `C:\staged\it's here.exe`)
+	if !strings.Contains(win, "Get-FileHash") || !strings.Contains(win, `'C:\staged\it''s here.exe'`) {
+		t.Errorf("Windows hash command = %q", win)
+	}
+	linux := sha256Command("Linux", "/opt/it's here.bin")
+	if !strings.Contains(linux, "sha256sum") || !strings.Contains(linux, shellQuote("/opt/it's here.bin")) {
+		t.Errorf("Linux hash command = %q", linux)
+	}
+}
+
+func TestOnlyOneWellFormedDigestIsAccepted(t *testing.T) {
+	t.Parallel()
+	good := strings.Repeat("Ab", 32)
+	got, err := parseDigest("\r\n" + good + "\r\n")
+	if err != nil || got != strings.ToLower(good) {
+		t.Errorf("parseDigest(good) = %q, %v", got, err)
+	}
+	for _, bad := range []string{"", "not-hex", good + "\n" + good, strings.Repeat("a", 63)} {
+		if _, err := parseDigest(bad); err == nil {
+			t.Errorf("parseDigest(%q) accepted", bad)
+		}
+	}
+}

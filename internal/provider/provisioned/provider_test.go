@@ -222,3 +222,63 @@ func TestProvisionedProviderOwnsSharedLifecycle(t *testing.T) {
 		t.Errorf("destroyed = %q", driver.destroyed)
 	}
 }
+
+// hashingSession can digest a file where it lies, as the SSM and Docker
+// sessions can. Reading a gigabyte installer back over the session to hash
+// it locally takes hours over SSM, so Fetch must not be used.
+type hashingSession struct {
+	mediaSession
+	digest  string
+	fetched int
+}
+
+func (s *hashingSession) SHA256(context.Context, string) (string, error) {
+	if s.digest != "" {
+		return s.digest, nil
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(s.body)), nil
+}
+
+func (s *hashingSession) Fetch(ctx context.Context, remote string) (io.ReadCloser, error) {
+	s.fetched++
+	return s.mediaSession.Fetch(ctx, remote)
+}
+
+func stageWith(t *testing.T, session target.Session, body []byte) error {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "installer.bin")
+	if err := os.WriteFile(file, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	p := New(Options{
+		Driver: &fakePlatform{}, Name: "ec2", RunID: "run", Runner: "user@host",
+		Dial: func(context.Context, Machine) (target.Session, error) { return session, nil },
+	})
+	tgt, err := p.Resolve(context.Background(), target.Spec{Host: "box", Image: "ami-fictional"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tgt.(target.MediaStager).Stage(context.Background(), []target.Media{{
+		Source: file, Dest: `C:\staged\installer.bin`,
+		SHA256: fmt.Sprintf("sha256:%x", sha256.Sum256(body)),
+	}})
+}
+
+func TestProvisionedMediaIsHashedOnTheTargetWhenTheSessionCan(t *testing.T) {
+	t.Parallel()
+	session := &hashingSession{}
+	if err := stageWith(t, session, []byte("large installer bytes")); err != nil {
+		t.Fatal(err)
+	}
+	if session.fetched != 0 {
+		t.Errorf("staged media was read back %d time(s) instead of hashed on the target", session.fetched)
+	}
+}
+
+func TestProvisionedMediaRefusesATargetDigestMismatch(t *testing.T) {
+	t.Parallel()
+	session := &hashingSession{digest: fmt.Sprintf("%x", sha256.Sum256([]byte("other bytes")))}
+	if err := stageWith(t, session, []byte("large installer bytes")); err == nil {
+		t.Fatal("a target digest that differs from the source was accepted")
+	}
+}

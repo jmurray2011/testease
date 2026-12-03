@@ -93,16 +93,18 @@ type scenarioView struct {
 	ctx      scenarioContext
 	manifest *scenario.Manifest
 
-	params  map[string]*widget.Entry
-	axes    map[string]bool
-	picks   map[string]*axisPick
-	target  *widget.SelectEntry
-	keep    *widget.Check
-	extra   *widget.Entry
-	preset  *widget.Select
-	filled  *widget.Label
-	problem *widget.Label
-	content fyne.CanvasObject
+	params map[string]*widget.Entry
+	axes   map[string]bool
+	picks  map[string]*axisPick
+	target *widget.SelectEntry
+	keep   *widget.Check
+	extra  *widget.Entry
+	preset *widget.Select
+	// removePreset deletes the chosen preset; it is off while none is chosen.
+	removePreset *widget.Button
+	filled       *widget.Label
+	problem      *widget.Label
+	content      fyne.CanvasObject
 }
 
 func newScenarioView(ctx scenarioContext, back func()) (*scenarioView, error) {
@@ -168,15 +170,15 @@ func newScenarioView(ctx scenarioContext, back func()) (*scenarioView, error) {
 
 	// Presets are named on purpose and fill the form only when picked.
 	v.preset = widget.NewSelect(nil, func(name string) {
+		v.presetChosen()
 		if r, ok := loadPresets(m.Name)[name]; ok {
 			v.fill(r.request())
 			v.say(v.filled, "Filled from the preset "+name+". Secrets are never kept in a preset; type them again.")
 		}
 	})
 	v.preset.PlaceHolder = "Fill from a preset…"
-	v.refreshPresets()
 	saveAs := widget.NewButtonWithIcon("Save as preset…", theme.DocumentSaveIcon(), v.askPresetName)
-	remove := widget.NewButtonWithIcon("", theme.DeleteIcon(), func() {
+	v.removePreset = widget.NewButtonWithIcon("", theme.DeleteIcon(), func() {
 		name := v.preset.Selected
 		if name == "" || v.ctx.window == nil {
 			return
@@ -187,7 +189,8 @@ func newScenarioView(ctx scenarioContext, back func()) (*scenarioView, error) {
 			}
 		}, v.ctx.window)
 	})
-	presets := container.NewBorder(nil, nil, nil, container.NewHBox(saveAs, remove), v.preset)
+	v.refreshPresets()
+	presets := container.NewBorder(nil, nil, nil, container.NewHBox(saveAs, v.removePreset), v.preset)
 
 	doctor := widget.NewButtonWithIcon("Doctor", theme.SearchIcon(), v.doctor)
 	run := widget.NewButtonWithIcon("Run", theme.MediaPlayIcon(), v.run)
@@ -330,6 +333,27 @@ func (v *scenarioView) refreshPresets() {
 	}
 	sort.Strings(names)
 	v.preset.SetOptions(names)
+	// With no presets saved there is nothing to pick from.
+	if len(names) == 0 {
+		v.preset.PlaceHolder = "No presets saved"
+		v.preset.Disable()
+	} else {
+		v.preset.PlaceHolder = "Fill from a preset…"
+		v.preset.Enable()
+	}
+	v.presetChosen()
+}
+
+// presetChosen turns Delete on only while a preset is chosen.
+func (v *scenarioView) presetChosen() {
+	if v.removePreset == nil {
+		return
+	}
+	if v.preset.Selected == "" {
+		v.removePreset.Disable()
+	} else {
+		v.removePreset.Enable()
+	}
 }
 
 // say shows a line on the form and lays the form out again, so the line

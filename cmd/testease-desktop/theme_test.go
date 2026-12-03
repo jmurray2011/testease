@@ -139,3 +139,18 @@ func TestAHoveredButtonStillReads(t *testing.T) {
 		}
 	}
 }
+
+// An input's outline - a text box, or an unticked checkbox, which is drawn as
+// nothing else - has to be seen against the screen: WCAG asks 3:1 of the
+// parts of a control that say what it is.
+func TestAnInputsOutlineShowsInBothVariants(t *testing.T) {
+	t.Parallel()
+
+	th := appTheme{}
+	for _, variant := range []fyne.ThemeVariant{theme.VariantLight, theme.VariantDark} {
+		border := th.Color(theme.ColorNameInputBorder, variant)
+		if got := contrast(border, th.Color(theme.ColorNameBackground, variant)); got < 3 {
+			t.Errorf("variant %d: an input outline has contrast %.2f against the background, want at least 3", variant, got)
+		}
+	}
+}

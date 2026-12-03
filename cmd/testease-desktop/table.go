@@ -1,7 +1,10 @@
 package main
 
 import (
+	"image/color"
+
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
@@ -120,7 +123,19 @@ func backHeader(backLabel string, back func(), id string, right ...fyne.CanvasOb
 	return container.NewBorder(nil, nil,
 		container.NewHBox(backButton, widget.NewLabel("/")),
 		container.NewHBox(right...),
-		name)
+		atLeast(headerNameMinWidth, name))
+}
+
+// headerNameMinWidth keeps a screen's name readable in a narrow window. With
+// only truncation, a narrow window cut a run id down to "…" while the buttons
+// beside it kept their full width.
+const headerNameMinWidth = 280
+
+// atLeast gives obj a minimum width; it still grows with the room it is given.
+func atLeast(width float32, obj fyne.CanvasObject) fyne.CanvasObject {
+	spacer := canvas.NewRectangle(color.Transparent)
+	spacer.SetMinSize(fyne.NewSize(width, 0))
+	return container.NewStack(spacer, obj)
 }
 
 // action is a button for something the shell does from a screen. It stays

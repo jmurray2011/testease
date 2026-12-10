@@ -7,12 +7,13 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2/test"
+	"github.com/jmurray2011/testease/internal/launch"
 )
 
 // Judging reads a saved record with the judge the record names; it measures
 // nothing and moves no baseline.
 func TestJudgingAsksForTheRecordsOwnJudge(t *testing.T) {
-	got := judgeArgs("/srv/runs", "/srv/runs/hello-1")
+	got := launch.JudgeArgs("/srv/runs", "/srv/runs/hello-1")
 	want := []string{"--runs-dir", "/srv/runs", "judge", "/srv/runs/hello-1"}
 	if !slices.Equal(got, want) {
 		t.Errorf("args = %q, want %q", got, want)
@@ -66,7 +67,7 @@ func TestOnlyAScenarioRunIsShownAsSteps(t *testing.T) {
 		{[]string{"--runs-dir", "r", "run", "hello"}, true},
 		{batchRunArgs("r", "s", "run.yaml"), false},
 		{[]string{"--runs-dir", "r", "campaign", "run", "upgrade"}, false},
-		{judgeArgs("r", "run"), false},
+		{launch.JudgeArgs("r", "run"), false},
 	} {
 		v := newJobView("x", c.args, "r", func() {}, func() {}, func(string) {})
 		if v.isRun != c.run {
@@ -89,9 +90,9 @@ func TestAJudgeJobOpensTheRecordItJudged(t *testing.T) {
 		t.Fatal(err)
 	}
 	var opened string
-	v := newJobView("judge hello-1", judgeArgs(runs, rec), runs, func() {}, func() {}, func(d string) { opened = d })
+	v := newJobView("judge hello-1", launch.JudgeArgs(runs, rec), runs, func() {}, func() {}, func(d string) { opened = d })
 	v.record = rec
-	v.s = jobState{Done: true}
+	v.s = launch.State{Done: true}
 	v.render()
 	if v.open.Disabled() {
 		t.Fatal("Open record disabled once judged")
@@ -125,7 +126,7 @@ func waitJob(t *testing.T, s *shell) *jobView {
 		t.Fatalf("showing %T, want a job", s.current)
 	}
 	if jv.j != nil {
-		jv.j.wait()
+		jv.j.Wait()
 	}
 	return jv
 }
@@ -145,7 +146,7 @@ func TestJudgeOnARecordJudgesIt(t *testing.T) {
 	test.Tap(d.judge.Button)
 
 	jv := waitJob(t, s)
-	if !slices.Equal(jv.args, judgeArgs(runs, rec)) || jv.record != rec {
+	if !slices.Equal(jv.args, launch.JudgeArgs(runs, rec)) || jv.record != rec {
 		t.Errorf("args %q record %q", jv.args, jv.record)
 	}
 }
@@ -253,21 +254,21 @@ func TestAStoppedBatchOffersItsKeptTargets(t *testing.T) {
 	test.NewTempApp(t)
 
 	v := newJobView("batch sleepy", batchRunArgs("r", "s", "sleepy.yaml"), "r", func() {}, func() {}, func(string) {})
-	v.s = jobState{Done: true, Exit: 12}
+	v.s = launch.State{Done: true, Exit: 12}
 	v.render()
 	if v.targets.Hidden {
 		t.Error("no Kept targets on a stopped batch")
 	}
 
 	ok := newJobView("batch hello", batchRunArgs("r", "s", "hello.yaml"), "r", func() {}, func() {}, func(string) {})
-	ok.s = jobState{Done: true}
+	ok.s = launch.State{Done: true}
 	ok.render()
 	if !ok.targets.Hidden {
 		t.Error("Kept targets on a batch that finished cleanly")
 	}
 
 	judged := newJobView("judge batch", batchJudgeArgs("r", "b"), "r", func() {}, func() {}, func(string) {})
-	judged.s = jobState{Done: true, Exit: 1}
+	judged.s = launch.State{Done: true, Exit: 1}
 	judged.render()
 	if !judged.targets.Hidden {
 		t.Error("Kept targets on a judge, which starts no targets")
@@ -288,7 +289,7 @@ func TestARunThatBrokeBeforeAnyStepShowsWhy(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := newJobView("run hello", []string{"run", "hello"}, runs, func() {}, func() {}, func(string) {})
-	v.s = jobState{Done: true, Exit: 1, RunID: id, Status: "infra-fail", Log: "resolve host \"box\": no docker daemon\n"}
+	v.s = launch.State{Done: true, Exit: 1, RunID: id, Status: "infra-fail", Log: "resolve host \"box\": no docker daemon\n"}
 	v.render()
 	if got := v.outTabs.SelectedIndex(); got != 1 {
 		t.Fatalf("tab %d shown, want testease's output", got)
@@ -312,7 +313,7 @@ func TestARunThatKeptATargetOffersKeptTargets(t *testing.T) {
 	id := "install-check-20261123T171533Z"
 	installCheck(t, runs, id)
 	v := newJobView("run install-check", []string{"run", "install-check"}, runs, func() {}, func() {}, func(string) {})
-	v.s = jobState{Done: true, Exit: 2, RunID: id, Status: "probe-fail"}
+	v.s = launch.State{Done: true, Exit: 2, RunID: id, Status: "probe-fail"}
 	v.render()
 	if v.targets.Hidden {
 		t.Error("Kept targets hidden for a run that kept its target")

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2/test"
+	"github.com/jmurray2011/testease/internal/launch"
 )
 
 // A run is asked for with the CLI's own flags and nothing else. What changes
@@ -16,7 +17,7 @@ import (
 func TestARunIsAskedForWithTheCLIsOwnFlags(t *testing.T) {
 	t.Parallel()
 
-	got, err := runArgs(runRequest{
+	got, err := launch.RunArgs(launch.Request{
 		RunsDir: "/srv/runs", ScenarioRoot: "/srv/scenarios", Scenario: "hello",
 		Params: map[string]string{"version": "1.2.3", "image": "debian:12-slim", "unset": ""},
 		Target: "box-a", Keep: true,
@@ -42,7 +43,7 @@ func TestARunIsAskedForWithTheCLIsOwnFlags(t *testing.T) {
 func TestAnExtraLineThatIsNotAFlagIsRefused(t *testing.T) {
 	t.Parallel()
 
-	_, err := runArgs(runRequest{RunsDir: "r", ScenarioRoot: "s", Scenario: "hello", Extra: "--keep\nrm -rf /"})
+	_, err := launch.RunArgs(launch.Request{RunsDir: "r", ScenarioRoot: "s", Scenario: "hello", Extra: "--keep\nrm -rf /"})
 	if err == nil || !strings.Contains(err.Error(), "rm -rf /") {
 		t.Errorf("err = %v", err)
 	}
@@ -51,7 +52,7 @@ func TestAnExtraLineThatIsNotAFlagIsRefused(t *testing.T) {
 func TestDoctorIsAskedAboutTheSameRun(t *testing.T) {
 	t.Parallel()
 
-	got, err := doctorArgs(runRequest{
+	got, err := launch.DoctorArgs(launch.Request{
 		RunsDir: "/srv/runs", ScenarioRoot: "/srv/scenarios", Scenario: "hello",
 		Params: map[string]string{"image": "debian:12-slim"}, Target: "box-a", Keep: true,
 		Extra: "--docker-context=remote",

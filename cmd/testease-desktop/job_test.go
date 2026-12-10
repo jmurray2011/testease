@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/jmurray2011/testease/internal/launch"
 )
 
 // The app starts runs the way campaigns and batches already do: by calling
@@ -60,13 +62,13 @@ func fakeTestease(mode string) int {
 	return code
 }
 
-func fakeJob(t *testing.T, mode string) *job {
+func fakeJob(t *testing.T, mode string) *launch.Job {
 	t.Helper()
 	self, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	j, err := startJob(self, []string{"run", "hello"}, append(os.Environ(), fakeEnv+"="+mode), func() {})
+	j, err := launch.Start(self, []string{"run", "hello"}, append(os.Environ(), fakeEnv+"="+mode), func() {})
 	if err != nil {
 		t.Fatalf("startJob: %v", err)
 	}
@@ -75,9 +77,9 @@ func fakeJob(t *testing.T, mode string) *job {
 
 func TestARunReportsItsStepsAsTheyHappenAndWhichRecordItWrote(t *testing.T) {
 	j := fakeJob(t, "finish")
-	j.wait()
+	j.Wait()
 
-	s := j.state()
+	s := j.State()
 	if !s.Done || s.Exit != 0 || s.RunID != "hello-20261124T060000Z" || s.Status != "measured" {
 		t.Fatalf("state = %+v", s)
 	}
@@ -107,7 +109,7 @@ func TestStoppingARunInterruptsItSoItClosesItsRecord(t *testing.T) {
 
 	deadline := time.Now().Add(20 * time.Second)
 	for {
-		s := j.state()
+		s := j.State()
 		if len(s.Steps) == 2 && s.Steps[1].Running {
 			break
 		}
@@ -116,12 +118,12 @@ func TestStoppingARunInterruptsItSoItClosesItsRecord(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if err := j.stop(); err != nil {
+	if err := j.Stop(); err != nil {
 		t.Fatalf("stop: %v", err)
 	}
-	j.wait()
+	j.Wait()
 
-	s := j.state()
+	s := j.State()
 	if s.Exit != 12 || s.Status != "interrupted" || !s.Stopping {
 		t.Errorf("state = %+v, want the run interrupted and exit 12", s)
 	}
@@ -141,20 +143,20 @@ func TestTheTesteaseBinaryIsTheFlagThenBesideThisAppThenOnPath(t *testing.T) {
 	onPath := func(string) (string, error) { return "/usr/local/bin/testease", nil }
 	nowhere := func(string) (string, error) { return "", os.ErrNotExist }
 
-	if got, from := findTestease("/opt/te", self, onPath); got != "/opt/te" || from != "--testease" {
+	if got, from := launch.FindTestease("/opt/te", self, onPath); got != "/opt/te" || from != "--testease" {
 		t.Errorf("flag: %q from %q", got, from)
 	}
-	if got, from := findTestease("", self, onPath); got != "/usr/local/bin/testease" || from != "PATH" {
+	if got, from := launch.FindTestease("", self, onPath); got != "/usr/local/bin/testease" || from != "PATH" {
 		t.Errorf("path: %q from %q", got, from)
 	}
 	beside := filepath.Join(dir, name)
 	if err := os.WriteFile(beside, []byte("x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if got, from := findTestease("", self, onPath); got != beside || from != "beside this app" {
+	if got, from := launch.FindTestease("", self, onPath); got != beside || from != "beside this app" {
 		t.Errorf("beside: %q from %q", got, from)
 	}
-	if got, _ := findTestease("", filepath.Join(t.TempDir(), "app"), nowhere); got != "" {
+	if got, _ := launch.FindTestease("", filepath.Join(t.TempDir(), "app"), nowhere); got != "" {
 		t.Errorf("nothing found reads as %q", got)
 	}
 }

@@ -91,7 +91,7 @@ func TestARunStartedHereIsShownUnderActivity(t *testing.T) {
 	if !ok || len(s.jobs) != 1 || s.section != sectionActivity {
 		t.Fatalf("showing %T, jobs %d, section %v", s.current, len(s.jobs), s.section)
 	}
-	jv.j.wait()
+	jv.j.Wait()
 	jv.refresh()
 	if text, _ := jv.statusText(); text != "measured" {
 		t.Errorf("status = %q", text)

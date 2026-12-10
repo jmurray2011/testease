@@ -15,6 +15,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/jmurray2011/testease/internal/launch"
 	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 	"github.com/jmurray2011/testease/internal/runnerid"
@@ -37,7 +38,7 @@ func execCall(exe string) cliCall {
 		ctx, cancel := context.WithTimeout(ctx, cliTimeout)
 		defer cancel()
 		cmd := exec.CommandContext(ctx, exe, args...) //nolint:gosec // the testease binary the person chose
-		prepare(cmd)
+		launch.Prepare(cmd)
 		var stderr strings.Builder
 		cmd.Stderr = &stderr
 		out, err := cmd.Output()

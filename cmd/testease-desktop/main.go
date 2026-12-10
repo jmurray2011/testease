@@ -23,6 +23,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/launch"
 	"github.com/jmurray2011/testease/internal/readout"
 )
 
@@ -56,7 +57,7 @@ func main() {
 	s := newShell(w, dir, from, func(chosen string) { a.Preferences().SetString(prefRunsDir, chosen) })
 	root, rootFrom := resolvePath(*scenarioRoot, "--scenario-root", os.Getenv("TESTEASE_SCENARIO_ROOT"), "TESTEASE_SCENARIO_ROOT", a.Preferences().String(prefScenarioRoot))
 	self, _ := os.Executable()
-	exe, exeFrom := findTestease(*testease, self, exec.LookPath)
+	exe, exeFrom := launch.FindTestease(*testease, self, exec.LookPath)
 	s.useTools(tools{
 		scenarioRoot: root, scenarioFrom: rootFrom, testease: exe, testeaseFrom: exeFrom,
 		catalog:      os.Getenv("TESTEASE_TARGET_CATALOG"),
@@ -322,7 +323,7 @@ func (s *shell) openRecord(dir, from string, back func()) {
 		return
 	}
 	v.onOpenCell = func(cell string) { s.openRecord(cell, "Matrix", func() { s.show(v, v.content) }) }
-	v.judge.set(func() { s.startRecordJob(dir, "judge "+filepath.Base(dir), judgeArgs(s.dir, dir)) })
+	v.judge.set(func() { s.startRecordJob(dir, "judge "+filepath.Base(dir), launch.JudgeArgs(s.dir, dir)) })
 	v.render.set(func() { s.chooseRender(dir) })
 	v.compare.set(func() { s.chooseCompare(dir, func() { s.show(v, v.content) }) })
 	v.again.set(func() { s.runAgain(v) })

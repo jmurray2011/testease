@@ -36,7 +36,7 @@ func TestAFileIsVerifiedStagedAndBoundByLogicalName(t *testing.T) {
 
 	resolved, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), map[string]scenario.Input{
 		"suite": {Kind: "file"},
-	})
+	}, Sources{})
 	if err != nil {
 		t.Fatalf("LoadAndStage: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestPublicObjectURLIsVerifiedStagedAndReusedFromCache(t *testing.T) {
 		t.Fatal(err)
 	}
 	required := map[string]scenario.Input{"package": {Kind: "file"}}
-	first, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), required)
+	first, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), required, Sources{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestPublicObjectURLIsVerifiedStagedAndReusedFromCache(t *testing.T) {
 		t.Fatalf("staged bytes = %q, error = %v", got, err)
 	}
 	server.Close()
-	second, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), required)
+	second, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), required, Sources{})
 	if err != nil {
 		t.Fatalf("cached object should work offline: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestPublicObjectURLRejectsWrongDigestAndLeavesNoCachedFile(t *testing.T) {
 	)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), map[string]scenario.Input{"package": {Kind: "file"}})
+	_, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), map[string]scenario.Input{"package": {Kind: "file"}}, Sources{})
 	if err == nil || !strings.Contains(err.Error(), "descriptor says") {
 		t.Fatalf("error = %v, want a digest mismatch", err)
 	}
@@ -155,7 +155,7 @@ func TestRelativeRunsDirectoryStagesAnAbsoluteMountPath(t *testing.T) {
 	}
 	resolved, err := LoadAndStage(descriptor, relativeRuns, map[string]scenario.Input{
 		"package": {Kind: "file"},
-	})
+	}, Sources{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestAnInputWhoseBytesDoNotMatchIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), map[string]scenario.Input{"suite": {Kind: "file"}})
+	_, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), map[string]scenario.Input{"suite": {Kind: "file"}}, Sources{})
 	if err == nil || !strings.Contains(err.Error(), "descriptor says") {
 		t.Fatalf("error = %v, want the actual and declared digests refused", err)
 	}
@@ -221,7 +221,7 @@ func TestAGitArchiveMustCarryTheCommitTheDescriptorNames(t *testing.T) {
 
 	resolved, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), map[string]scenario.Input{
 		"source": {Kind: "git-archive"},
-	})
+	}, Sources{})
 	if err != nil {
 		t.Fatalf("LoadAndStage: %v", err)
 	}
@@ -248,4 +248,54 @@ func gitOutput(t *testing.T, repo string, args ...string) string {
 		t.Fatalf("git %s: %v: %s", strings.Join(args, " "), err, out)
 	}
 	return strings.TrimSpace(string(out))
+}
+
+func TestAnS3InputIsFetchedWithTheRunsCredentialsAndVerified(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	body := []byte("installer bytes")
+	descriptor := filepath.Join(dir, "inputs.yaml")
+	if err := os.WriteFile(descriptor, []byte(fmt.Sprintf(
+		"schema: 1\ninputs:\n  pkg:\n    s3: s3://team-inputs/testease-cache/sha256/x\n    sha256: %s\n", sha(body),
+	)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	required := map[string]scenario.Input{"pkg": {Kind: "file"}}
+
+	if _, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), required, Sources{}); err == nil ||
+		!strings.Contains(err.Error(), "--aws-profile") {
+		t.Fatalf("without a fetcher: %v", err)
+	}
+
+	var asked []string
+	fetch := func(uri, local string) error {
+		asked = append(asked, uri)
+		return os.WriteFile(local, body, 0o600)
+	}
+	got, err := LoadAndStage(descriptor, filepath.Join(dir, "runs"), required, Sources{S3: fetch})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["pkg"].SHA256 != sha(body) || len(asked) != 1 || asked[0] != "s3://team-inputs/testease-cache/sha256/x" {
+		t.Errorf("resolved %+v after %v", got["pkg"], asked)
+	}
+
+	wrong := func(_, local string) error { return os.WriteFile(local, []byte("tampered"), 0o600) }
+	if _, err := LoadAndStage(descriptor, filepath.Join(t.TempDir(), "runs"), required, Sources{S3: wrong}); err == nil ||
+		!strings.Contains(err.Error(), "descriptor says") {
+		t.Errorf("tampered object accepted: %v", err)
+	}
+}
+
+func TestOnlyOneObjectIsAnS3Input(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []string{"https://x/y", "s3://bucket", "s3://bucket/", "s3://bucket/dir/", "s3://bucket/k?versionId=1", "s3://u@bucket/k"} {
+		if ValidateS3(bad) == nil {
+			t.Errorf("%s accepted", bad)
+		}
+	}
+	if err := ValidateS3("s3://bucket/a/b.msi"); err != nil {
+		t.Error(err)
+	}
 }

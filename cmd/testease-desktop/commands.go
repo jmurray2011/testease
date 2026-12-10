@@ -11,26 +11,14 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/launch"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
-// judgeArgs reads a saved record again. With no --judge, testease uses the
-// judge the record names, and judging alone never moves a baseline.
-func judgeArgs(runsDir, record string) []string {
-	return []string{"--runs-dir", runsDir, "judge", record}
-}
-
-func withScenarioRoot(runsDir, scenarioRoot string) []string {
-	args := []string{"--runs-dir", runsDir}
-	if scenarioRoot != "" {
-		args = append(args, "--scenario-root", scenarioRoot)
-	}
-	return args
-}
-
 // batchRunArgs runs every scenario a batch file lists, up to its own limit.
 func batchRunArgs(runsDir, scenarioRoot, file string) []string {
-	return append(withScenarioRoot(runsDir, scenarioRoot), "batch", "run", file)
+	return append(launch.WithScenarioRoot(runsDir, scenarioRoot), "batch", "run", file)
 }
 
 // batchJudgeArgs judges every measured run of a batch and saves the verdicts.
@@ -42,11 +30,11 @@ func batchJudgeArgs(runsDir, id string) []string {
 // and its folder name the campaign. extra is more flags, one a line, as on
 // a scenario's run form.
 func campaignRunArgs(runsDir, scenarioRoot, dir, extra string) ([]string, error) {
-	more, err := runRequest{Extra: extra}.extra()
+	more, err := launch.Request{Extra: extra}.ExtraFlags()
 	if err != nil {
 		return nil, err
 	}
-	args := append(withScenarioRoot(runsDir, scenarioRoot),
+	args := append(launch.WithScenarioRoot(runsDir, scenarioRoot),
 		"campaign", "--campaign-root", filepath.Dir(dir), "run", filepath.Base(dir))
 	return append(args, more...), nil
 }
@@ -124,7 +112,7 @@ func lastFolder(key string) fyne.ListableURI {
 
 // overridesValid refuses, on the form, a line that is not a flag.
 func overridesValid(text string) error {
-	_, err := runRequest{Extra: text}.extra()
+	_, err := launch.Request{Extra: text}.ExtraFlags()
 	return err
 }
 
@@ -208,7 +196,7 @@ func compareCandidates(runsDir, dir string) []browse.Run {
 			out = append(out, r)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return takenAt(out[i].RunID) > takenAt(out[j].RunID) })
+	sort.SliceStable(out, func(i, j int) bool { return readout.TakenAt(out[i].RunID) > readout.TakenAt(out[j].RunID) })
 	return out
 }
 

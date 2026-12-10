@@ -12,6 +12,7 @@ import (
 	"github.com/jmurray2011/testease/internal/batch"
 	"github.com/jmurray2011/testease/internal/browse"
 	"github.com/jmurray2011/testease/internal/campaign"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -373,11 +374,11 @@ func TestCountsArePluralisedAsWords(t *testing.T) {
 	t.Parallel()
 
 	for n, want := range map[int]string{0: "0 batches", 1: "1 batch", 2: "2 batches"} {
-		if got := plural(n, "batch"); got != want {
+		if got := readout.Plural(n, "batch"); got != want {
 			t.Errorf("plural(%d, batch) = %q, want %q", n, got, want)
 		}
 	}
-	if got := plural(2, "campaign"); got != "2 campaigns" {
+	if got := readout.Plural(2, "campaign"); got != "2 campaigns" {
 		t.Errorf("plural(2, campaign) = %q", got)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -19,16 +20,16 @@ import (
 
 func intp(n int) *int { return &n }
 
-func sideOf(id, tool string, params map[string]string, steps ...browse.Step) side {
-	return side{
-		d: browse.Detail{
+func sideOf(id, tool string, params map[string]string, steps ...browse.Step) readout.Side {
+	return readout.Side{
+		D: browse.Detail{
 			Run:      browse.Run{RunID: id, Scenario: "api-smoke", Status: string(record.StatusMeasured)},
 			Params:   params,
 			Tool:     record.ToolRef{Version: tool},
 			Runner:   record.HostRef{User: "josh", Hostname: "ws"},
 			StepList: steps,
 		},
-		started: record.RunStarted{Scenario: record.ScenarioRef{Name: "api-smoke", Hash: "sha256:aaaa"}},
+		Started: record.RunStarted{Scenario: record.ScenarioRef{Name: "api-smoke", Hash: "sha256:aaaa"}},
 	}
 }
 
@@ -38,13 +39,13 @@ func probe(status string, rc int, secs float64, facts ...record.Fact) browse.Ste
 
 func fact(key, value string) record.Fact { return record.Fact{Key: key, Value: &value} }
 
-func rowNamed(rows []diffRow, section, name string) (diffRow, bool) {
+func rowNamed(rows []readout.DiffRow, section, name string) (readout.DiffRow, bool) {
 	for _, r := range rows {
 		if r.Section == section && r.Name == name {
 			return r, true
 		}
 	}
-	return diffRow{}, false
+	return readout.DiffRow{}, false
 }
 
 func TestRunsAreComparedOnWhatWentInAndWhatCameOut(t *testing.T) {
@@ -52,21 +53,21 @@ func TestRunsAreComparedOnWhatWentInAndWhatCameOut(t *testing.T) {
 		probe("measured", 0, 2.0, fact("http.status", "200"), fact("service.version", "2.4.0")))
 	b := sideOf("api-smoke-20261121T100000Z", "0.4.0", map[string]string{"region": "us-east-2", "size": "m"},
 		probe("probe-fail", 1, 2.1, fact("http.status", "503"), fact("service.version", "2.4.0")))
-	b.d.Status = string(record.StatusProbeFail)
-	rows := diffRuns([]side{a, b})
+	b.D.Status = string(record.StatusProbeFail)
+	rows := readout.DiffRuns([]readout.Side{a, b})
 
 	for _, want := range []struct {
 		section, name string
 		values        []string
 		differs       bool
 	}{
-		{secSetup, "Tool", []string{"0.3.0", "0.4.0"}, true},
-		{secParams, "region", []string{"us-east-1", "us-east-2"}, true},
-		{secParams, "size", []string{"m", "m"}, false},
-		{secSteps, "probe api", []string{"measured · rc 0", "probe-fail · rc 1"}, true},
-		{secFacts, "probe api · http.status", []string{"200", "503"}, true},
-		{secFacts, "probe api · service.version", []string{"2.4.0", "2.4.0"}, false},
-		{secOutcome, "Status", []string{"measured", "probe-fail"}, true},
+		{readout.SecSetup, "Tool", []string{"0.3.0", "0.4.0"}, true},
+		{readout.SecParams, "region", []string{"us-east-1", "us-east-2"}, true},
+		{readout.SecParams, "size", []string{"m", "m"}, false},
+		{readout.SecSteps, "probe api", []string{"measured · rc 0", "probe-fail · rc 1"}, true},
+		{readout.SecFacts, "probe api · http.status", []string{"200", "503"}, true},
+		{readout.SecFacts, "probe api · service.version", []string{"2.4.0", "2.4.0"}, false},
+		{readout.SecOutcome, "Status", []string{"measured", "probe-fail"}, true},
 	} {
 		got, ok := rowNamed(rows, want.section, want.name)
 		if !ok {
@@ -78,7 +79,7 @@ func TestRunsAreComparedOnWhatWentInAndWhatCameOut(t *testing.T) {
 		}
 	}
 	// Two seconds against 2.1 is the same run, not a slower one.
-	if got, ok := rowNamed(rows, secTimes, "probe api"); !ok || got.Differs {
+	if got, ok := rowNamed(rows, readout.SecTimes, "probe api"); !ok || got.Differs {
 		t.Errorf("step time %+v %v", got, ok)
 	}
 }
@@ -86,11 +87,11 @@ func TestRunsAreComparedOnWhatWentInAndWhatCameOut(t *testing.T) {
 func TestWhatOneRunHasAndAnotherLacksIsADifference(t *testing.T) {
 	a := sideOf("s-20261120T100000Z", "0.3.0", nil, probe("measured", 0, 1, fact("cache.hits", "40")))
 	b := sideOf("s-20261121T100000Z", "0.3.0", map[string]string{"region": "eu-west-1"}, probe("measured", 0, 1))
-	rows := diffRuns([]side{a, b})
-	if got, _ := rowNamed(rows, secParams, "region"); !got.Differs || got.Values[0] != "" {
+	rows := readout.DiffRuns([]readout.Side{a, b})
+	if got, _ := rowNamed(rows, readout.SecParams, "region"); !got.Differs || got.Values[0] != "" {
 		t.Errorf("param %+v", got)
 	}
-	if got, _ := rowNamed(rows, secFacts, "probe api · cache.hits"); !got.Differs || got.Values[1] != "" {
+	if got, _ := rowNamed(rows, readout.SecFacts, "probe api · cache.hits"); !got.Differs || got.Values[1] != "" {
 		t.Errorf("fact %+v", got)
 	}
 }
@@ -98,7 +99,7 @@ func TestWhatOneRunHasAndAnotherLacksIsADifference(t *testing.T) {
 func TestAMuchSlowerStepIsCalledOut(t *testing.T) {
 	a := sideOf("s-20261120T100000Z", "0.3.0", nil, probe("measured", 0, 4))
 	b := sideOf("s-20261121T100000Z", "0.3.0", nil, probe("measured", 0, 31))
-	got, _ := rowNamed(diffRuns([]side{a, b}), secTimes, "probe api")
+	got, _ := rowNamed(readout.DiffRuns([]readout.Side{a, b}), readout.SecTimes, "probe api")
 	if !got.Differs || got.Values[1] != "31 s" {
 		t.Errorf("time %+v", got)
 	}
@@ -107,7 +108,7 @@ func TestAMuchSlowerStepIsCalledOut(t *testing.T) {
 func TestASecretIsComparedButNotShown(t *testing.T) {
 	a := sideOf("s-20261120T100000Z", "0.3.0", map[string]string{"api_token": "abc"})
 	b := sideOf("s-20261121T100000Z", "0.3.0", map[string]string{"api_token": "xyz"})
-	got, _ := rowNamed(diffRuns([]side{a, b}), secParams, "api_token")
+	got, _ := rowNamed(readout.DiffRuns([]readout.Side{a, b}), readout.SecParams, "api_token")
 	if !got.Differs || !got.Changed[1] {
 		t.Error("two different secrets read as the same")
 	}
@@ -122,11 +123,11 @@ func TestARepeatedStepLabelIsMatchedByItsTurn(t *testing.T) {
 	step := func(rc int) browse.Step { return browse.Step{Label: "poll", Status: "measured", RC: intp(rc)} }
 	a := sideOf("s-20261120T100000Z", "0.3.0", nil, step(0), step(0))
 	b := sideOf("s-20261121T100000Z", "0.3.0", nil, step(0), step(1))
-	rows := diffRuns([]side{a, b})
-	if got, _ := rowNamed(rows, secSteps, "poll"); got.Differs {
+	rows := readout.DiffRuns([]readout.Side{a, b})
+	if got, _ := rowNamed(rows, readout.SecSteps, "poll"); got.Differs {
 		t.Errorf("first poll %+v", got)
 	}
-	if got, ok := rowNamed(rows, secSteps, "poll (2)"); !ok || !got.Differs {
+	if got, ok := rowNamed(rows, readout.SecSteps, "poll (2)"); !ok || !got.Differs {
 		t.Errorf("second poll %+v", got)
 	}
 }
@@ -136,8 +137,8 @@ func TestTheExplanationSaysWhatWentInBeforeWhatCameOut(t *testing.T) {
 		probe("measured", 0, 2, fact("http.status", "200")))
 	b := sideOf("s-20261121T100000Z", "0.4.0", map[string]string{"region": "us-east-2"},
 		probe("probe-fail", 1, 2, fact("http.status", "503")))
-	b.d.Status = string(record.StatusProbeFail)
-	in, out := explain(diffRuns([]side{a, b}), 2)
+	b.D.Status = string(record.StatusProbeFail)
+	in, out := readout.Explain(readout.DiffRuns([]readout.Side{a, b}), 2)
 	if want := []string{"Tool: 0.3.0, then 0.4.0", "1 param differs: region"}; !slices.Equal(in, want) {
 		t.Errorf("went in %q, want %q", in, want)
 	}
@@ -149,14 +150,14 @@ func TestTheExplanationSaysWhatWentInBeforeWhatCameOut(t *testing.T) {
 func TestSameInputsWithDifferentResultsSaySo(t *testing.T) {
 	a := sideOf("s-20261120T100000Z", "0.3.0", nil, probe("measured", 0, 2))
 	b := sideOf("s-20261121T100000Z", "0.3.0", nil, probe("probe-fail", 1, 2))
-	in, out := explain(diffRuns([]side{a, b}), 2)
+	in, out := readout.Explain(readout.DiffRuns([]readout.Side{a, b}), 2)
 	if len(in) != 1 || !strings.Contains(in[0], "The inputs are the same") {
 		t.Errorf("went in %q", in)
 	}
 	if len(out) == 0 {
 		t.Error("no difference in what came out")
 	}
-	same, _ := explain(diffRuns([]side{a, a}), 2)
+	same, _ := readout.Explain(readout.DiffRuns([]readout.Side{a, a}), 2)
 	if len(same) != 1 || !strings.Contains(same[0], "the same results") {
 		t.Errorf("identical runs %q", same)
 	}
@@ -167,14 +168,14 @@ func TestManyDifferencesAreNamedAFewAtATime(t *testing.T) {
 	for _, k := range []string{"a", "b", "c", "d", "e"} {
 		pa[k], pb[k] = "1", "2"
 	}
-	in, _ := explain(diffRuns([]side{sideOf("s-1", "1", pa), sideOf("s-2", "1", pb)}), 2)
+	in, _ := readout.Explain(readout.DiffRuns([]readout.Side{sideOf("s-1", "1", pa), sideOf("s-2", "1", pb)}), 2)
 	if want := "5 params differ: a, b, c and 2 more"; len(in) != 1 || in[0] != want {
 		t.Errorf("got %q, want %q", in, want)
 	}
 }
 
 func TestThreeRunsListEachValueOnce(t *testing.T) {
-	in, _ := explain(diffRuns([]side{sideOf("s-1", "0.3.0", nil), sideOf("s-2", "0.4.0", nil), sideOf("s-3", "0.3.0", nil)}), 3)
+	in, _ := readout.Explain(readout.DiffRuns([]readout.Side{sideOf("s-1", "0.3.0", nil), sideOf("s-2", "0.4.0", nil), sideOf("s-3", "0.3.0", nil)}), 3)
 	if want := "Tool differs: 0.3.0, 0.4.0"; len(in) != 1 || in[0] != want {
 		t.Errorf("got %q, want %q", in, want)
 	}
@@ -189,11 +190,11 @@ func TestComparedRunsReadOldestFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.sides[0].d.Dir != older || v.sides[1].d.Dir != newer {
-		t.Errorf("order %s, %s", v.sides[0].d.RunID, v.sides[1].d.RunID)
+	if v.sides[0].D.Dir != older || v.sides[1].D.Dir != newer {
+		t.Errorf("order %s, %s", v.sides[0].D.RunID, v.sides[1].D.RunID)
 	}
-	if v.sides[0].started.Scenario.Name != "install-check" {
-		t.Errorf("run started not read: %+v", v.sides[0].started)
+	if v.sides[0].Started.Scenario.Name != "install-check" {
+		t.Errorf("run started not read: %+v", v.sides[0].Started)
 	}
 }
 
@@ -207,7 +208,7 @@ func TestOnlyWhatDiffersIsShownUntilAskedForEverything(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range v.shown {
-		if !r.Differs && !r.heading {
+		if !r.Differs && !r.Heading {
 			t.Errorf("row %s / %s shown though it does not differ", r.Section, r.Name)
 		}
 	}
@@ -233,7 +234,7 @@ func TestRunsOfDifferentScenariosAreComparedWithoutReproduce(t *testing.T) {
 	if !cv.reproduce.Hidden {
 		t.Error("reproduce offered for runs of two scenarios")
 	}
-	if got, _ := rowNamed(cv.rows, secSetup, "Scenario"); !got.Differs {
+	if got, _ := rowNamed(cv.rows, readout.SecSetup, "Scenario"); !got.Differs {
 		t.Errorf("scenario row %+v", got)
 	}
 }
@@ -281,7 +282,7 @@ func TestNothingDifferingSaysSoAndEachRunIsNamedInFull(t *testing.T) {
 	if !v.empty.Hidden {
 		t.Error("empty note shown over every row")
 	}
-	id := fyne.MeasureText(v.sides[0].d.RunID, theme.TextSize(), fyne.TextStyle{Monospace: true}).Width
+	id := fyne.MeasureText(v.sides[0].D.RunID, theme.TextSize(), fyne.TextStyle{Monospace: true}).Width
 	if w := v.runWidth; w < id {
 		t.Errorf("run column %v, id %v", w, id)
 	}

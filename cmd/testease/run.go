@@ -201,7 +201,7 @@ func doRun(cmd *cobra.Command, args []string) error {
 		}
 	}
 	log = log.With("run", runID)
-	inputs, err := inputbundle.LoadAndStage(flagString(cmd, "input-bundle"), runsDir, manifest.Inputs)
+	inputs, err := inputbundle.LoadAndStage(flagString(cmd, "input-bundle"), runsDir, manifest.Inputs, inputSources(cmd.Context(), binding))
 	if err != nil {
 		return &runner.PreconditionError{Message: err.Error(), Remedy: "testease doctor " + args[0] + " --input-bundle <descriptor>"}
 	}

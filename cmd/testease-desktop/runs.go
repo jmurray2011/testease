@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // The Runs screen's columns.
@@ -201,7 +202,7 @@ func (v *runsView) reload() {
 	v.status = make(map[string]string, len(v.all))
 	v.cellVerdicts = map[string]cellVerdict{}
 	for _, r := range v.all {
-		v.status[r.Dir] = statusOf(r)
+		v.status[r.Dir] = readout.StatusOf(r)
 		if r.Cells > 0 && len(r.Verdicts) == 0 {
 			if cv, ok := matrixVerdict(r.Dir); ok {
 				v.cellVerdicts[r.Dir] = cv
@@ -210,7 +211,7 @@ func (v *runsView) reload() {
 	}
 	// Newest first, by the timestamp every run id carries.
 	sort.SliceStable(v.all, func(i, j int) bool {
-		a, b := takenAt(v.all[i].RunID), takenAt(v.all[j].RunID)
+		a, b := readout.TakenAt(v.all[i].RunID), readout.TakenAt(v.all[j].RunID)
 		if a != b {
 			return a > b
 		}
@@ -283,10 +284,10 @@ func (v *runsView) apply() {
 		}
 	}
 	if !f.active() {
-		v.count.SetText(plural(len(v.all), "record"))
+		v.count.SetText(readout.Plural(len(v.all), "record"))
 		v.clearAll.Disable()
 	} else {
-		v.count.SetText(fmt.Sprintf("%d of %s", len(v.shown), plural(len(v.all), "record")))
+		v.count.SetText(fmt.Sprintf("%d of %s", len(v.shown), readout.Plural(len(v.all), "record")))
 		v.clearAll.Enable()
 	}
 	v.table.Refresh()
@@ -333,7 +334,7 @@ func (v *runsView) cell(row, col int) (text string, kind pillKind, isPill bool) 
 	case colRun:
 		return r.RunID, pillNeutral, false
 	case colMeasured:
-		return measuredText(r), pillNeutral, false
+		return readout.MeasuredText(r), pillNeutral, false
 	case colStatus:
 		s := v.status[r.Dir]
 		return s, statusKind(s), true
@@ -344,7 +345,7 @@ func (v *runsView) cell(row, col int) (text string, kind pillKind, isPill bool) 
 		text, kind := verdictSummary(r.Verdicts)
 		return text, kind, len(r.Verdicts) > 0
 	case colFate:
-		return fatesText(r.Targets), pillNeutral, false
+		return readout.FatesText(r.Targets), pillNeutral, false
 	}
 	return "", pillNeutral, false
 }

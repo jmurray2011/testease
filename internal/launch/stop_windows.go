@@ -1,6 +1,6 @@
 //go:build windows
 
-package main
+package launch
 
 import (
 	"fmt"
@@ -34,10 +34,10 @@ func hasConsole() bool {
 	return cp != 0
 }
 
-// prepare starts the child in its own process group, so an interrupt reaches
+// Prepare starts the child in its own process group, so an interrupt reaches
 // it and nothing else. With a console of our own the child shares it;
 // without one it gets a hidden one rather than a window.
-func prepare(cmd *exec.Cmd) {
+func Prepare(cmd *exec.Cmd) {
 	flags := uint32(createNewProcessGroup)
 	if !hasConsole() {
 		flags |= createNoWindow

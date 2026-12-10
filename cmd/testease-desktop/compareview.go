@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // Widths of the comparison's columns: what is compared, then one per run.
@@ -24,11 +25,11 @@ const (
 // compareView puts two or more runs side by side, oldest first, and says
 // what differs before showing it.
 type compareView struct {
-	sides []side
-	rows  []diffRow
+	sides []readout.Side
+	rows  []readout.DiffRow
 	// shown is rows as the table lists them: a title row before each
 	// section, and only the rows that differ unless asked for all.
-	shown    []diffRow
+	shown    []readout.DiffRow
 	onlyDiff *widget.Check
 	table    *widget.Table
 	// empty says so when nothing differs and only differences are asked for.
@@ -45,19 +46,19 @@ type compareView struct {
 func newCompareView(dirs []string, backLabel string, back func()) (*compareView, error) {
 	v := &compareView{reproduce: primaryAction("Check reproducibility", theme.ConfirmIcon())}
 	for _, dir := range dirs {
-		s, err := loadSide(dir)
+		s, err := readout.LoadSide(dir)
 		if err != nil {
 			return nil, err
 		}
 		v.sides = append(v.sides, s)
 	}
 	// Oldest first, so a change reads from before to after.
-	sort.SliceStable(v.sides, func(i, j int) bool { return takenAt(v.sides[i].d.RunID) < takenAt(v.sides[j].d.RunID) })
-	v.rows = diffRuns(v.sides)
+	sort.SliceStable(v.sides, func(i, j int) bool { return readout.TakenAt(v.sides[i].D.RunID) < readout.TakenAt(v.sides[j].D.RunID) })
+	v.rows = readout.DiffRuns(v.sides)
 
 	// What differs, in words, beside each other: what went in on the left,
 	// what came out on the right.
-	in, out := explain(v.rows, len(v.sides))
+	in, out := readout.Explain(v.rows, len(v.sides))
 	summary := container.NewGridWithColumns(2,
 		container.NewVBox(heading("Inputs that differ"), bullets(in)),
 		container.NewVBox(heading("Results that differ"), bullets(out)))
@@ -84,14 +85,14 @@ func newCompareView(dirs []string, backLabel string, back func()) (*compareView,
 	v.table.UpdateHeader = func(id widget.TableCellID, o fyne.CanvasObject) {
 		l := o.(*widget.Label)
 		if id.Col >= 1 && id.Col <= len(v.sides) {
-			l.SetText(v.sides[id.Col-1].d.RunID)
+			l.SetText(v.sides[id.Col-1].D.RunID)
 		} else {
 			l.SetText("")
 		}
 	}
 	v.table.OnSelected = func(id widget.TableCellID) {
 		v.table.UnselectAll()
-		if id.Row >= 0 && id.Row < len(v.shown) && !v.shown[id.Row].heading {
+		if id.Row >= 0 && id.Row < len(v.shown) && !v.shown[id.Row].Heading {
 			v.showRow(v.shown[id.Row])
 		}
 	}
@@ -128,8 +129,8 @@ func bullets(lines []string) *widget.Label {
 // apply lists the rows asked for, each section under its title.
 func (v *compareView) apply() {
 	v.shown = v.shown[:0]
-	for _, sec := range diffSections {
-		var rows []diffRow
+	for _, sec := range readout.DiffSections {
+		var rows []readout.DiffRow
 		for _, r := range v.rows {
 			if r.Section == sec && (r.Differs || !v.onlyDiff.Checked) {
 				rows = append(rows, r)
@@ -138,7 +139,7 @@ func (v *compareView) apply() {
 		if len(rows) == 0 {
 			continue
 		}
-		v.shown = append(v.shown, diffRow{Section: sec, heading: true})
+		v.shown = append(v.shown, readout.DiffRow{Section: sec, Heading: true})
 		v.shown = append(v.shown, rows...)
 	}
 	if len(v.shown) == 0 {
@@ -161,7 +162,7 @@ func (v *compareView) fit() {
 	v.table.SetColumnWidth(0, min(w, compareNameMax))
 	v.runWidth = compareRun
 	for _, s := range v.sides {
-		if m := fyne.MeasureText(s.d.RunID, theme.TextSize(), fyne.TextStyle{Monospace: true}).Width + pad; m > v.runWidth {
+		if m := fyne.MeasureText(s.D.RunID, theme.TextSize(), fyne.TextStyle{Monospace: true}).Width + pad; m > v.runWidth {
 			v.runWidth = m
 		}
 	}
@@ -181,7 +182,7 @@ func (v *compareView) paintCell(id widget.TableCellID, bg *canvas.Rectangle, lab
 	if id.Row >= 0 && id.Row < len(v.shown) {
 		r := v.shown[id.Row]
 		switch {
-		case r.heading:
+		case r.Heading:
 			if id.Col == 0 {
 				text = r.Section
 				label.TextStyle.Bold = true
@@ -192,7 +193,7 @@ func (v *compareView) paintCell(id widget.TableCellID, bg *canvas.Rectangle, lab
 			label.TextStyle.Bold = r.Differs
 		case id.Col-1 < len(r.Values):
 			value := r.Values[id.Col-1]
-			text = orDash(value)
+			text = readout.OrDash(value)
 			if value == "" {
 				label.Importance = widget.LowImportance
 			}
@@ -207,15 +208,15 @@ func (v *compareView) paintCell(id widget.TableCellID, bg *canvas.Rectangle, lab
 }
 
 // showRow shows each run's value of one row in full.
-func (v *compareView) showRow(r diffRow) {
+func (v *compareView) showRow(r readout.DiffRow) {
 	if v.window == nil {
 		return
 	}
 	box := container.NewVBox()
 	for i, s := range v.sides {
-		id := widget.NewLabelWithStyle(s.d.RunID, fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
+		id := widget.NewLabelWithStyle(s.D.RunID, fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
 		id.Importance = widget.LowImportance
-		val := widget.NewLabelWithStyle(orDash(r.Values[i]), fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
+		val := widget.NewLabelWithStyle(readout.OrDash(r.Values[i]), fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
 		val.Wrapping = fyne.TextWrapBreak
 		val.Selectable = true
 		box.Add(id)
@@ -230,7 +231,7 @@ func (v *compareView) showRow(r diffRow) {
 // the reproduce judge compares.
 func (v *compareView) oneScenario() bool {
 	for _, s := range v.sides {
-		if s.d.Scenario == "" || s.d.Scenario != v.sides[0].d.Scenario {
+		if s.D.Scenario == "" || s.D.Scenario != v.sides[0].D.Scenario {
 			return false
 		}
 	}
@@ -240,7 +241,7 @@ func (v *compareView) oneScenario() bool {
 func (v *compareView) dirs() []string {
 	out := make([]string, len(v.sides))
 	for i, s := range v.sides {
-		out[i] = s.d.Dir
+		out[i] = s.D.Dir
 	}
 	return out
 }

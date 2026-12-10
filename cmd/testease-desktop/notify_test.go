@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2/test"
+	"github.com/jmurray2011/testease/internal/launch"
 )
 
 // A job that ends while the app is in the background says so with a desktop
@@ -12,13 +13,13 @@ import (
 func TestAFinishedJobIsNamedWithHowItEnded(t *testing.T) {
 	cases := []struct {
 		isRun bool
-		s     jobState
+		s     launch.State
 		want  string
 	}{
-		{true, jobState{Done: true, Status: "measured"}, "Finished: measured"},
-		{true, jobState{Done: true, Status: "probe-fail", Exit: 1}, "Finished: probe-fail"},
-		{false, jobState{Done: true}, "Finished: exit 0"},
-		{false, jobState{Done: true, Exit: 12}, "Finished: exit 12"},
+		{true, launch.State{Done: true, Status: "measured"}, "Finished: measured"},
+		{true, launch.State{Done: true, Status: "probe-fail", Exit: 1}, "Finished: probe-fail"},
+		{false, launch.State{Done: true}, "Finished: exit 0"},
+		{false, launch.State{Done: true, Exit: 12}, "Finished: exit 12"},
 	}
 	for _, c := range cases {
 		v := &jobView{isRun: c.isRun, s: c.s}
@@ -36,7 +37,7 @@ func TestOnlyAJobEndingInTheBackgroundNotifies(t *testing.T) {
 	var sent []string
 	s.notify = func(title, body string) { sent = append(sent, title+": "+body) }
 
-	v := &jobView{title: "run hello", s: jobState{Done: true}}
+	v := &jobView{title: "run hello", s: launch.State{Done: true}}
 	s.finished(v)
 	if len(sent) != 0 {
 		t.Errorf("notified in the foreground: %v", sent)

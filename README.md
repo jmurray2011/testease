@@ -148,6 +148,37 @@ its checks and `make desktop` builds it. It follows the system's light or dark
 mode. It finds the runs directory from `--runs-dir`, then `TESTEASE_RUNS_DIR`,
 then the folder last chosen in the app.
 
+The web interface is part of `testease` itself, so it needs nothing beyond
+the one static binary:
+
+    testease serve --runs-dir scenario-runs --scenario-root scenarios
+    testease web interface on http://127.0.0.1:7357
+
+It shows the same things as the desktop app, worked out by the same code
+(`internal/readout`): the runs list with each scenario's recent history, a
+record's steps, output, facts and verdicts, a matrix run as a grid, two or
+more runs compared, and a running step's output and browser frames live. From
+it you can judge a record and check or run a scenario from a form built from
+its params. Runs it starts call this `testease`, the same as the desktop app.
+
+Without sign-in it listens on `127.0.0.1` only: a page served there starts
+runs with your credentials, so `--addr` refuses any address that is not
+loopback, and the server refuses requests whose Host is not a loopback name or
+that change something without its own pages' header. Stopping the server with
+Ctrl+C stops the runs it started cleanly first; a second Ctrl+C exits at once.
+
+For a team, `--auth auth.yaml` turns on sign-in through your identity provider
+(OpenID Connect, by [authkit](https://github.com/jmurray2011/authkit)) and lets
+`--addr` listen beyond loopback. Users, role bindings and sessions are kept in
+Postgres; the tables are created at startup. Everyone in the org's email
+domains who signs in may read; only the people named under `operators` may
+judge and start runs. With `--library s3://bucket/prefix`, operators upload
+installers, suites and other inputs on an Inputs page and pick them in the run
+form by SHA-256. Scenarios can live in S3 too (`--scenario-root s3://...`):
+operators create and edit them on the page, each save is checked by loading the
+scenario as a run would, and S3 versioning keeps who changed what. See "A
+shared web interface" in `docs/operations.md`.
+
 Some tests need real infrastructure and are skipped without it: a Docker daemon
 for the provider tests, and `TESTEASE_TEST_WINDOWS_CONTEXT` for the Windows
 probe. Skipped tests are reported.

@@ -1,10 +1,13 @@
 package main
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/spf13/cobra"
 
+	ssmbackend "github.com/jmurray2011/testease/internal/backend/ssm"
+	"github.com/jmurray2011/testease/internal/inputbundle"
 	"github.com/jmurray2011/testease/internal/targetcatalog"
 )
 
@@ -36,4 +39,17 @@ func awsBinding(cmd *cobra.Command, selection *targetcatalog.Selection) (awsAcco
 		}
 	}
 	return awsAccountBinding{Profile: profile, Region: region}, nil
+}
+
+// inputSources fetches s3:// inputs with the account the invocation named.
+// With no profile there is no fetcher, and an s3 input says to give one.
+func inputSources(ctx context.Context, binding awsAccountBinding) inputbundle.Sources {
+	if binding.Profile == "" {
+		return inputbundle.Sources{}
+	}
+	client := ssmbackend.Client{Profile: binding.Profile, Region: binding.Region}
+	return inputbundle.Sources{S3: func(uri, local string) error {
+		_, err := client.Output(ctx, "s3", "cp", uri, local, "--only-show-errors")
+		return err
+	}}
 }

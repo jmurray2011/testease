@@ -438,9 +438,16 @@ query strings. HTTP is accepted only for localhost object stores:
       public-rpm:
         url: https://example-bucket.s3.amazonaws.com/public/package.rpm
         sha256: sha256:...
+      private-msi:
+        s3: s3://team-inputs/testease/testease-cache/sha256/<hex>
+        sha256: sha256:...
 
     testease doctor my-scenario --input-bundle /staging/inputs.yaml
     testease run    my-scenario --input-bundle /staging/inputs.yaml
+
+An `s3` entry names one private object. It is fetched with the aws CLI and
+the invocation's `--aws-profile` (and `--aws-region`), then checked against
+`sha256` like any other input; without a profile the run refuses it and says so.
 
 ## Driving through a remote daemon
 
@@ -537,3 +544,98 @@ names the hash over `scenario.yaml` and executable probe inputs, while
 or a `suite.sh` citation therefore changes complete-tree provenance without
 implying that different measurement code ran. Older records have no
 hash-version field and retain the original all-files hash semantics.
+
+## A shared web interface
+
+`testease serve` on its own is for one person on one machine. To let a team
+reach it, give it an auth file:
+
+```text
+testease serve --auth auth.yaml --addr 0.0.0.0:7357 \
+  --tls-cert cert.pem --tls-key key.pem \
+  --runs-dir scenario-runs --scenario-root scenarios
+```
+
+```yaml
+public_url: https://testease.example.com   # the address people type; https
+database_url: postgres://testease@db/testease  # or TESTEASE_DATABASE_URL
+org:
+  id: team
+  domains: [example.com]       # who may sign in at all
+oidc:
+  id: entra                    # appears in the redirect URL
+  issuer: https://login.microsoftonline.com/<tenant>/v2.0
+  client_id: 00000000-0000-0000-0000-000000000000
+  client_secret_file: /etc/testease/oidc-secret   # or TESTEASE_OIDC_CLIENT_SECRET
+  # email_verified_claim: xms_edov   # if the provider names it differently
+  # trust_email: true                # if the provider sends no such claim
+operators: [olga@example.com]  # may judge and start runs
+# session_hours: 12
+# idle_minutes: 60
+```
+
+Register `<public_url>/auth/sso/<oidc id>/callback` as the redirect URL with
+your provider; `serve` prints it at startup. Sign-in cookies are `Secure`, so
+`public_url` must be `https` unless it is `localhost`: either give
+`--tls-cert` and `--tls-key`, or put the server behind a proxy that ends TLS.
+
+The server runs the sign-in tables' migrations in that database at startup,
+and keeps users, role bindings and sessions there, so restarting it signs no
+one out. Anyone whose verified email is in `org.domains` may sign in and read
+every page. Only the emails under `operators` may judge records, check or run
+scenarios, and stop runs; the activity page shows who started each run. Edit
+the list and restart to change it. Runs started from the page use the
+server's own credentials, not the person's, so run it as an account meant for
+that.
+
+### Inputs in S3
+
+`testease serve --library s3://bucket/prefix --aws-profile <profile>` keeps
+the files scenarios consume in that bucket. Operators upload them on the
+Inputs page; everyone signed in can see the list. Each upload is stored under
+its SHA-256 at `<prefix>/testease-cache/sha256/<hex>`, the key the SSM transfer
+cache uses, so a library on the transfer store's prefix is also that cache.
+The name, file name, size, uploader and time are a small JSON note under
+`<prefix>/testease-inputs/<name>/`. Notes are never overwritten: uploading a
+name again adds a version and keeps the old one.
+
+The run form lists each of the scenario's `inputs` with the library's uploads,
+choosing the newest upload of the same name. Starting the run writes an input
+bundle of `s3` entries under `<runs-dir>/.testease-web/bundles/` and passes it
+with the server's `--aws-profile` and `--aws-region`, so the record pins the
+exact digest it used and the record page shows it. The server's AWS account
+needs `s3:GetObject`, `s3:PutObject` and `s3:ListBucket` on the prefix.
+
+### Scenarios in S3, edited on the page
+
+`--scenario-root` may be an `s3://bucket/prefix` instead of a folder. Give
+scenarios their own prefix beside the library's, for example
+`s3://team-inputs/testease/scenarios` next to `--library s3://team-inputs/testease`.
+The server pulls a copy into `<runs-dir>/.testease-web/scenarios` at startup
+and before each run or doctor. Each run starts from a frozen copy of its
+scenario under `.testease-web/snapshots/`, so a save cannot change a run that
+is still going. To seed the prefix from a checkout:
+
+    aws s3 sync scenarios/ s3://team-inputs/testease/scenarios/
+
+Operators can create a scenario on the Scenarios page and edit any of its
+text files from the scenario's "Edit files" page. Before a save is written,
+the scenario is loaded exactly as a run would load it: if the manifest does
+not parse, names a probe that is not there, or names another scenario, the save
+is refused and nothing changes. A save over a file someone else saved since
+you opened it is refused too. Each save is written to S3 with the editor's
+email and the file's SHA-256 as object metadata.
+
+Turn on versioning for the bucket (`aws s3api put-bucket-versioning --bucket
+<bucket> --versioning-configuration Status=Enabled`). The edit page then lists
+each file's versions with who saved them, and any of them can be loaded back
+into the editor and saved again. Without versioning a save overwrites the
+version before it, and `serve` says so when it starts. Records pin each
+scenario's hash, so runs made before an edit still say what they ran. The
+server's AWS account needs `s3:GetObject`, `s3:GetObjectVersion`,
+`s3:PutObject`, `s3:ListBucket`, `s3:ListBucketVersions` and
+`s3:GetBucketVersioning` on the prefix.
+
+With a local `--scenario-root` the same pages edit the folder in place. Each
+save keeps the version it replaced under `<scenario-root>/.testease-history/`
+with who saved it.

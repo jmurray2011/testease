@@ -513,9 +513,11 @@ func TestEveryReadCommandSpeaksJSON(t *testing.T) {
 	// Commands that only mutate. Named rather than inferred, so adding one is a
 	// decision somebody made on purpose.
 	writesOnly := map[string]bool{"import": true}
+	// A server prints nothing to consume: its API is JSON already.
+	servers := map[string]bool{"serve": true}
 
 	for _, c := range newRoot().Commands() {
-		if writesOnly[c.Name()] || c.Name() == "help" || c.Name() == "completion" {
+		if writesOnly[c.Name()] || servers[c.Name()] || c.Name() == "help" || c.Name() == "completion" {
 			continue
 		}
 		if c.Flags().Lookup("output") == nil {

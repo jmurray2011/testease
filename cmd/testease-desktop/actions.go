@@ -19,6 +19,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/launch"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/targetcatalog"
 )
 
@@ -144,7 +146,7 @@ func (s *shell) startJob(title string, args []string) *jobView {
 		v.fail(errors.New("no testease binary found: put testease beside this app or on PATH, or start this app with --testease <path>"))
 		return v
 	}
-	j, err := startJob(s.tools.testease, args, jobEnv(os.Environ()), func() { s.onUI(v.refresh) })
+	j, err := launch.Start(s.tools.testease, args, launch.Env(os.Environ()), func() { s.onUI(v.refresh) })
 	if err != nil {
 		v.fail(err)
 		return v
@@ -152,7 +154,7 @@ func (s *shell) startJob(title string, args []string) *jobView {
 	v.attach(j)
 	s.countJobs()
 	go func() {
-		j.wait()
+		j.Wait()
 		s.onUI(func() {
 			v.refresh()
 			s.finished(v)
@@ -188,7 +190,7 @@ func (s *shell) showActivity() {
 func (s *shell) running() []*jobView {
 	var out []*jobView
 	for _, jv := range s.jobs {
-		if jv.j != nil && !jv.j.state().Done {
+		if jv.j != nil && !jv.j.State().Done {
 			out = append(out, jv)
 		}
 	}
@@ -208,20 +210,20 @@ func (s *shell) quit() {
 		return
 	}
 	msg := fmt.Sprintf("%s still running. Quitting stops %s and marks %s as interrupted.",
-		plural(len(running), "job"), map[bool]string{true: "it", false: "them"}[len(running) == 1],
+		readout.Plural(len(running), "job"), map[bool]string{true: "it", false: "them"}[len(running) == 1],
 		map[bool]string{true: "its record", false: "their records"}[len(running) == 1])
 	dialog.ShowConfirm("Stop and quit?", msg, func(ok bool) {
 		if !ok {
 			return
 		}
 		for _, jv := range running {
-			_ = jv.j.stop()
+			_ = jv.j.Stop()
 		}
 		go func() {
 			deadline := time.After(stopWait)
 			for _, jv := range running {
 				select {
-				case <-jv.j.exited:
+				case <-jv.j.Exited():
 				case <-deadline:
 				}
 			}
@@ -427,17 +429,4 @@ func (s *shell) startRecordJob(dir, title string, args []string) {
 	if jv := s.startJob(title, args); jv != nil {
 		jv.record = dir
 	}
-}
-
-// jobEnv is the environment a job starts with. Runs this app starts can be
-// watched, so their drive steps save browser frames for the live pane, unless
-// the person set TESTEASE_LIVE_BROWSER themselves. It is an environment value
-// rather than a flag so a batch or campaign passes it to every run it starts.
-func jobEnv(env []string) []string {
-	for _, kv := range env {
-		if strings.HasPrefix(kv, "TESTEASE_LIVE_BROWSER=") {
-			return env
-		}
-	}
-	return append(env, "TESTEASE_LIVE_BROWSER=1")
 }

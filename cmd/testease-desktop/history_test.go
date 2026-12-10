@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // A scenario's history is what its records say, newest last. A verdict is the
@@ -23,22 +24,22 @@ func judgedRun(id, scenario string, passed bool) browse.Run {
 func TestEachRunHasOneOutcome(t *testing.T) {
 	cases := map[string]struct {
 		run  browse.Run
-		want outcome
+		want readout.Outcome
 	}{
-		"passed":            {judgedRun("a", "s", true), outcomePassed},
-		"failed":            {judgedRun("a", "s", false), outcomeFailed},
-		"not judged":        {browse.Run{Status: "measured"}, outcomeUnjudged},
-		"external judge":    {browse.Run{Status: "measured", Verdicts: []browse.Verdict{{Verdict: "ok", Current: true}}}, outcomeUnjudged},
-		"over old events":   {browse.Run{Status: "measured", Verdicts: []browse.Verdict{{Verdict: "pass", Shipped: true, Passed: true}}}, outcomeUnjudged},
-		"probe broke":       {browse.Run{Status: "probe-fail"}, outcomeBroken},
-		"infra broke":       {browse.Run{Status: "infra-fail"}, outcomeBroken},
-		"unreadable":        {browse.Run{Status: browse.Unreadable}, outcomeBroken},
-		"interrupted":       {browse.Run{Status: "interrupted"}, outcomeIncomplete},
-		"unfinished":        {browse.Run{Status: "unfinished"}, outcomeIncomplete},
-		"any failing judge": {withVerdict(judgedRun("a", "s", true), false), outcomeFailed},
+		"passed":            {judgedRun("a", "s", true), readout.Passed},
+		"failed":            {judgedRun("a", "s", false), readout.Failed},
+		"not judged":        {browse.Run{Status: "measured"}, readout.Unjudged},
+		"external judge":    {browse.Run{Status: "measured", Verdicts: []browse.Verdict{{Verdict: "ok", Current: true}}}, readout.Unjudged},
+		"over old events":   {browse.Run{Status: "measured", Verdicts: []browse.Verdict{{Verdict: "pass", Shipped: true, Passed: true}}}, readout.Unjudged},
+		"probe broke":       {browse.Run{Status: "probe-fail"}, readout.Broken},
+		"infra broke":       {browse.Run{Status: "infra-fail"}, readout.Broken},
+		"unreadable":        {browse.Run{Status: browse.Unreadable}, readout.Broken},
+		"interrupted":       {browse.Run{Status: "interrupted"}, readout.Incomplete},
+		"unfinished":        {browse.Run{Status: "unfinished"}, readout.Incomplete},
+		"any failing judge": {withVerdict(judgedRun("a", "s", true), false), readout.Failed},
 	}
 	for name, c := range cases {
-		if got := outcomeOf(c.run); got != c.want {
+		if got := readout.OutcomeOf(c.run); got != c.want {
 			t.Errorf("%s: outcome %v, want %v", name, got, c.want)
 		}
 	}
@@ -57,7 +58,7 @@ func TestHistoryGroupsRunsByScenarioInTheOrderTheyWereTaken(t *testing.T) {
 		{RunID: "web-20261104T100000Z", Scenario: "web", Status: "measured"},
 		judgedRun("web-20261105T100000Z", "web", true),
 	}
-	hs := histories(runs)
+	hs := readout.Histories(runs)
 	if len(hs) != 2 {
 		t.Fatalf("%d scenarios, want 2", len(hs))
 	}
@@ -80,11 +81,11 @@ func TestHistoryGroupsRunsByScenarioInTheOrderTheyWereTaken(t *testing.T) {
 // Flakiness is how often a judged outcome changed from one judged run to the
 // next: pass, fail, pass is two changes in two chances.
 func TestFlakinessCountsChangesBetweenJudgedRuns(t *testing.T) {
-	steady := histories([]browse.Run{judgedRun("s-1", "s", true), judgedRun("s-2", "s", true), judgedRun("s-3", "s", true)})[0]
+	steady := readout.Histories([]browse.Run{judgedRun("s-1", "s", true), judgedRun("s-2", "s", true), judgedRun("s-3", "s", true)})[0]
 	if steady.Flakiness() != 0 {
 		t.Errorf("steady flakiness = %v", steady.Flakiness())
 	}
-	flapping := histories([]browse.Run{
+	flapping := readout.Histories([]browse.Run{
 		judgedRun("s-1", "s", true),
 		{RunID: "s-2", Scenario: "s", Status: "measured"},
 		judgedRun("s-3", "s", false), judgedRun("s-4", "s", true),
@@ -92,14 +93,14 @@ func TestFlakinessCountsChangesBetweenJudgedRuns(t *testing.T) {
 	if flapping.Flakiness() != 1 {
 		t.Errorf("flapping flakiness = %v, want 1", flapping.Flakiness())
 	}
-	single := histories([]browse.Run{judgedRun("s-1", "s", false)})[0]
+	single := readout.Histories([]browse.Run{judgedRun("s-1", "s", false)})[0]
 	if single.Flakiness() != 0 {
 		t.Errorf("one run's flakiness = %v", single.Flakiness())
 	}
 }
 
 func TestPassRateIsOfJudgedRunsOnly(t *testing.T) {
-	h := histories([]browse.Run{
+	h := readout.Histories([]browse.Run{
 		judgedRun("s-1", "s", true),
 		{RunID: "s-2", Scenario: "s", Status: "probe-fail"},
 		judgedRun("s-3", "s", false),
@@ -109,7 +110,7 @@ func TestPassRateIsOfJudgedRunsOnly(t *testing.T) {
 	if !ok || rate != 0.5 {
 		t.Errorf("pass rate %v %v, want 0.5", rate, ok)
 	}
-	if _, ok := histories([]browse.Run{{RunID: "s-1", Scenario: "s", Status: "measured"}})[0].PassRate(); ok {
+	if _, ok := readout.Histories([]browse.Run{{RunID: "s-1", Scenario: "s", Status: "measured"}})[0].PassRate(); ok {
 		t.Error("a scenario nobody judged has a pass rate")
 	}
 }
@@ -118,14 +119,14 @@ func TestPassRateIsOfJudgedRunsOnly(t *testing.T) {
 // now, and the counts are over every run.
 func TestAStripKeepsTheNewestRuns(t *testing.T) {
 	var runs []browse.Run
-	for i := 0; i < historyLength+5; i++ {
+	for i := 0; i < readout.HistoryLength+5; i++ {
 		runs = append(runs, judgedRun("s-"+string(rune('a'+i)), "s", true))
 	}
-	h := histories(runs)[0]
-	if len(h.Points) != historyLength {
-		t.Errorf("%d points, want %d", len(h.Points), historyLength)
+	h := readout.Histories(runs)[0]
+	if len(h.Points) != readout.HistoryLength {
+		t.Errorf("%d points, want %d", len(h.Points), readout.HistoryLength)
 	}
-	if h.Judged != historyLength+5 {
+	if h.Judged != readout.HistoryLength+5 {
 		t.Errorf("judged %d, want every run", h.Judged)
 	}
 	if h.Points[len(h.Points)-1].RunID != runs[len(runs)-1].RunID {

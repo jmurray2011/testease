@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -193,7 +194,7 @@ func (r *timelineRenderer) MinSize() fyne.Size {
 func (r *timelineRenderer) Refresh() {
 	muted := theme.Color(theme.ColorNameDisabled)
 	for i, t := range r.ticks {
-		t.Text = seconds(r.c.total * float64(i) / 2)
+		t.Text = readout.Seconds(r.c.total * float64(i) / 2)
 		t.Color = muted
 		t.Refresh()
 		r.grid[i].StrokeColor = theme.Color(theme.ColorNameSeparator)
@@ -207,12 +208,12 @@ func (r *timelineRenderer) Refresh() {
 			row.bg.FillColor = theme.Color(colorSelected)
 		}
 		row.bg.Refresh()
-		row.label.Text = shorten(fmt.Sprintf("%d %s", s.Seq, s.Label), 22)
+		row.label.Text = readout.Shorten(fmt.Sprintf("%d %s", s.Seq, s.Label), 22)
 		row.label.Color = theme.Color(theme.ColorNameForeground)
 		row.label.Refresh()
 		row.bar.FillColor = spanColor(s.Status)
 		row.bar.Refresh()
-		row.dur.Text = seconds(s.Dur)
+		row.dur.Text = readout.Seconds(s.Dur)
 		row.dur.TextStyle = fyne.TextStyle{Bold: r.c.slow[s.Seq]}
 		row.dur.Color = muted
 		if r.c.slow[s.Seq] {
@@ -256,24 +257,4 @@ func spanColor(status string) color.Color {
 	default:
 		return theme.Color(colorPillBadText)
 	}
-}
-
-// seconds is a duration as a person reads it.
-func seconds(s float64) string {
-	switch {
-	case s < 10:
-		return fmt.Sprintf("%.1f s", s)
-	case s < 120:
-		return fmt.Sprintf("%.0f s", s)
-	default:
-		return fmt.Sprintf("%dm%02ds", int(s)/60, int(s)%60)
-	}
-}
-
-func shorten(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n-1]) + "…"
 }

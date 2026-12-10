@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // The Runs screen's choices, and the words that mean "any".
@@ -21,8 +22,8 @@ var sinceChoices = []string{anyTime, sinceToday, sinceWeek, sinceMonth}
 
 func outcomeChoices() []string {
 	return []string{
-		anyOutcome, outcomePassed.String(), outcomeFailed.String(), outcomeBroken.String(),
-		outcomeUnjudged.String(), outcomeIncomplete.String(),
+		anyOutcome, readout.Passed.String(), readout.Failed.String(), readout.Broken.String(),
+		readout.Unjudged.String(), readout.Incomplete.String(),
 	}
 }
 
@@ -43,10 +44,10 @@ func (f runFilter) matches(r browse.Run, status func(browse.Run) string, now tim
 	if f.Scenario != "" && f.Scenario != anyScenario && r.Scenario != f.Scenario {
 		return false
 	}
-	if f.Outcome != "" && f.Outcome != anyOutcome && outcomeOf(r).String() != f.Outcome {
+	if f.Outcome != "" && f.Outcome != anyOutcome && readout.OutcomeOf(r).String() != f.Outcome {
 		return false
 	}
-	if from := sinceStamp(f.Since, now); from != "" && takenAt(r.RunID) < from {
+	if from := sinceStamp(f.Since, now); from != "" && readout.TakenAt(r.RunID) < from {
 		return false
 	}
 	needle := strings.ToLower(strings.TrimSpace(f.Text))

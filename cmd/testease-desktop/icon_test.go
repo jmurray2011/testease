@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2/test"
+	"github.com/jmurray2011/testease/internal/launch"
 )
 
 func TestTheAppHasItsOwnIcon(t *testing.T) {
@@ -23,7 +24,9 @@ func TestTheSectionsShowIconsAndActivityCountsRunningJobs(t *testing.T) {
 			t.Errorf("%s has no icon", sectionNames[i])
 		}
 	}
-	s.jobs = []*jobView{{j: &job{}}, {j: &job{done: true}}}
+	finished := fakeJob(t, "finish")
+	finished.Wait()
+	s.jobs = []*jobView{{j: &launch.Job{}}, {j: finished}}
 	s.tick()
 	if got := s.buttons[sectionActivity].Text; got != "Activity  1" {
 		t.Errorf("activity reads %q", got)

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jmurray2011/testease/internal/browse"
 	"github.com/jmurray2011/testease/internal/campaign"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // boardState is where one thing on a campaign's board has got.
@@ -69,10 +70,10 @@ func campaignBoard(c browse.Campaign, runOf func(id string) (browse.Run, bool)) 
 			it.State, it.Word = boardRunning, "running"
 		case isRun && a.RunID != "":
 			if r, ok := runOf(a.RunID); ok {
-				it.State, it.Word = runState(outcomeOf(r))
+				it.State, it.Word = runState(readout.OutcomeOf(r))
 				if it.State == boardFailed {
 					// The judge's own word, as Home says it.
-					it.Word = attentionWord(r)
+					it.Word = readout.AttentionWord(r)
 				}
 				break
 			}
@@ -94,15 +95,15 @@ func campaignBoard(c browse.Campaign, runOf func(id string) (browse.Run, bool)) 
 	return items
 }
 
-func runState(o outcome) (boardState, string) {
+func runState(o readout.Outcome) (boardState, string) {
 	switch o {
-	case outcomePassed:
+	case readout.Passed:
 		return boardPassed, "passed"
-	case outcomeFailed:
+	case readout.Failed:
 		return boardFailed, "failed"
-	case outcomeBroken:
+	case readout.Broken:
 		return boardBroken, "broke"
-	case outcomeIncomplete:
+	case readout.Incomplete:
 		return boardDone, "unfinished"
 	default:
 		return boardDone, "not judged"
@@ -132,7 +133,7 @@ func boardSummary(c browse.Campaign, items []boardItem) string {
 		}
 	}
 	total = max(total, c.Repeat)
-	text := fmt.Sprintf("%d of %s done", done, plural(total, "run"))
+	text := fmt.Sprintf("%d of %s done", done, readout.Plural(total, "run"))
 	var parts []string
 	for _, w := range []string{"passed", "failed", "broke", "not judged", "unfinished"} {
 		if counts[w] > 0 {

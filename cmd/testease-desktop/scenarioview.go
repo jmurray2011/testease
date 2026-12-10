@@ -13,6 +13,8 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/jmurray2011/testease/internal/launch"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/scenario"
 )
 
@@ -149,7 +151,7 @@ func newScenarioView(ctx scenarioContext, back func()) (*scenarioView, error) {
 		default:
 			e.SetPlaceHolder(orText(p.Default, "no default"))
 		}
-		if looksSecret(k) {
+		if readout.LooksSecret(k) {
 			e.Password = true
 		}
 		v.params[k] = e
@@ -207,17 +209,10 @@ func newScenarioView(ctx scenarioContext, back func()) (*scenarioView, error) {
 	return v, nil
 }
 
-func orText(s, fallback string) string {
-	if strings.TrimSpace(s) == "" {
-		return fallback
-	}
-	return s
-}
-
 // request is the run the form describes. An axis picked down to no values
 // is refused: a sweep over nothing measures nothing.
-func (v *scenarioView) request() (runRequest, error) {
-	r := runRequest{
+func (v *scenarioView) request() (launch.Request, error) {
+	r := launch.Request{
 		RunsDir: v.ctx.runsDir, ScenarioRoot: v.ctx.root, Scenario: v.ctx.name,
 		Params: map[string]string{}, Matrix: map[string]string{},
 		Target: v.target.Text, Keep: v.keep.Checked, Extra: v.extra.Text,
@@ -240,7 +235,7 @@ func (v *scenarioView) request() (runRequest, error) {
 }
 
 // fill puts a run's params, axes and flags in the form.
-func (v *scenarioView) fill(r runRequest) {
+func (v *scenarioView) fill(r launch.Request) {
 	for k, e := range v.params {
 		if v.axes[k] {
 			e.SetText(r.Matrix[k])
@@ -264,7 +259,7 @@ func (v *scenarioView) run() {
 	r, err := v.request()
 	if err == nil {
 		var args []string
-		if args, err = runArgs(r); err == nil {
+		if args, err = launch.RunArgs(r); err == nil {
 			v.problem.Hide()
 			v.ctx.start(fmt.Sprintf("run %s", v.ctx.name), args)
 			return
@@ -277,7 +272,7 @@ func (v *scenarioView) doctor() {
 	r, err := v.request()
 	if err == nil {
 		var args []string
-		if args, err = doctorArgs(r); err == nil {
+		if args, err = launch.DoctorArgs(r); err == nil {
 			v.problem.Hide()
 			v.ctx.start(fmt.Sprintf("doctor %s", v.ctx.name), args)
 			return
@@ -339,4 +334,11 @@ func (v *scenarioView) say(l *widget.Label, text string) {
 	if c, ok := v.content.(*fyne.Container); ok {
 		c.Refresh()
 	}
+}
+
+func orText(s, fallback string) string {
+	if strings.TrimSpace(s) == "" {
+		return fallback
+	}
+	return s
 }

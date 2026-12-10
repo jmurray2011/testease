@@ -15,6 +15,7 @@ import (
 	"github.com/jmurray2011/testease/internal/browse"
 	"github.com/jmurray2011/testease/internal/campaign"
 	"github.com/jmurray2011/testease/internal/judge"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // The Campaigns screen's columns.
@@ -76,7 +77,7 @@ func (v *campaignsView) reload() {
 		ids[i] = c.ID
 	}
 	fitColumn(v.table, ccolCampaign, campaignWidths[ccolCampaign], ids)
-	v.count.SetText(plural(len(v.all), "campaign"))
+	v.count.SetText(readout.Plural(len(v.all), "campaign"))
 	v.table.Refresh()
 }
 
@@ -92,9 +93,9 @@ func (v *campaignsView) cell(row, col int) (string, pillKind, bool) {
 		return c.Status, groupStatusKind(c.Status), true
 	case ccolRuns:
 		if c.Repeat > 0 {
-			return fmt.Sprintf("%d of %s", len(c.Runs), plural(c.Repeat, "run")), pillNeutral, false
+			return fmt.Sprintf("%d of %s", len(c.Runs), readout.Plural(c.Repeat, "run")), pillNeutral, false
 		}
-		return plural(len(c.Runs), "run"), pillNeutral, false
+		return readout.Plural(len(c.Runs), "run"), pillNeutral, false
 	case ccolNow:
 		switch {
 		case c.Current != "":
@@ -214,9 +215,9 @@ func findCampaign(runsDir, id string) browse.Campaign {
 
 func (v *campaignView) refreshHeader() {
 	v.status.Set(v.c.Status, groupStatusKind(v.c.Status))
-	parts := []string{"Scenario " + orDash(v.c.Scenario)}
+	parts := []string{"Scenario " + readout.OrDash(v.c.Scenario)}
 	if v.c.Repeat > 0 {
-		parts = append(parts, fmt.Sprintf("%d of %s", len(v.c.Runs), plural(v.c.Repeat, "run")))
+		parts = append(parts, fmt.Sprintf("%d of %s", len(v.c.Runs), readout.Plural(v.c.Repeat, "run")))
 	}
 	if v.c.Cleanup != "" {
 		parts = append(parts, cleanupText(v.c.Cleanup))
@@ -313,7 +314,7 @@ func (v *campaignView) readLog(rel string) string {
 	case info.Size() == 0:
 		return "(empty)"
 	}
-	return readTail(path, outputLimit)
+	return readout.ReadTail(path, outputLimit)
 }
 
 // cleanupText is how a campaign's cleanup went, in words.
@@ -353,7 +354,7 @@ func (v *campaignView) cell(row, col int) (string, pillKind, bool) {
 			return "exit 0", pillNeutral, true
 		}
 	case acolRun:
-		return orDash(a.RunID), pillNeutral, false
+		return readout.OrDash(a.RunID), pillNeutral, false
 	case acolVerdict:
 		return v.verdictOf(row)
 	}

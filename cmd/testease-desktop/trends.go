@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // trendRuns is how many of a scenario's runs a fact's trend reaches back.
@@ -97,10 +98,10 @@ func earlierRuns(d browse.Detail) []browse.Detail {
 	if err != nil {
 		return nil
 	}
-	mine := takenAt(d.RunID)
+	mine := readout.TakenAt(d.RunID)
 	var same []browse.Run
 	for _, r := range runs {
-		if r.Scenario == d.Scenario && r.Dir != d.Dir && takenAt(r.RunID) < mine {
+		if r.Scenario == d.Scenario && r.Dir != d.Dir && readout.TakenAt(r.RunID) < mine {
 			same = append(same, r)
 		}
 	}

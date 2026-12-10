@@ -8,6 +8,8 @@ import (
 	"fyne.io/fyne/v2"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/launch"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -21,23 +23,23 @@ type preset struct {
 	Extra  string            `json:"extra,omitempty"`
 }
 
-func presetOf(r runRequest) preset {
+func presetOf(r launch.Request) preset {
 	p := preset{Params: map[string]string{}, Matrix: map[string]string{}, Target: r.Target, Keep: r.Keep, Extra: r.Extra}
 	for k, v := range r.Params {
-		if v != "" && !looksSecret(k) {
+		if v != "" && !readout.LooksSecret(k) {
 			p.Params[k] = v
 		}
 	}
 	for k, v := range r.Matrix {
-		if v != "" && !looksSecret(k) {
+		if v != "" && !readout.LooksSecret(k) {
 			p.Matrix[k] = v
 		}
 	}
 	return p
 }
 
-func (p preset) request() runRequest {
-	return runRequest{Params: p.Params, Matrix: p.Matrix, Target: p.Target, Keep: p.Keep, Extra: p.Extra}
+func (p preset) request() launch.Request {
+	return launch.Request{Params: p.Params, Matrix: p.Matrix, Target: p.Target, Keep: p.Keep, Extra: p.Extra}
 }
 
 // presetKey is where a scenario's presets are kept in the app's preferences.
@@ -65,10 +67,10 @@ func savePresets(scenario string, all map[string]preset) {
 // againRequest is what a record was run with, as a form fills from it: its
 // params, and each axis's values as the run recorded them. A secret is not
 // copied out of a record; dropped names the ones left for a person to type.
-func againRequest(d browse.Detail, m *record.Matrix) (r runRequest, dropped []string) {
-	r = runRequest{Params: map[string]string{}, Matrix: map[string]string{}}
+func againRequest(d browse.Detail, m *record.Matrix) (r launch.Request, dropped []string) {
+	r = launch.Request{Params: map[string]string{}, Matrix: map[string]string{}}
 	for k, v := range d.Params {
-		if looksSecret(k) {
+		if readout.LooksSecret(k) {
 			dropped = append(dropped, k)
 			continue
 		}

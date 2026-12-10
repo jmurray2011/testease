@@ -123,6 +123,8 @@ type Options struct {
 
 	// InputBundle binds named inputs exactly as run does.
 	InputBundle string
+	// InputSources fetches inputs a bundle names in S3.
+	InputSources inputbundle.Sources
 
 	// SSMTransferStore is the temporary s3:// handoff run will use for media
 	// larger than one Systems Manager command document.
@@ -300,7 +302,7 @@ func (r *Report) add(c Check) { r.Checks = append(r.Checks, c) }
 
 func inputs(plan *scenario.Plan, opt Options) (map[string]inputbundle.Resolved, Check) {
 	const name = "inputs"
-	resolved, err := inputbundle.LoadAndStage(opt.InputBundle, opt.RunsDir, plan.Inputs)
+	resolved, err := inputbundle.LoadAndStage(opt.InputBundle, opt.RunsDir, plan.Inputs, opt.InputSources)
 	if err != nil {
 		return nil, Check{
 			Name: name, Status: Fail, Found: err.Error(),

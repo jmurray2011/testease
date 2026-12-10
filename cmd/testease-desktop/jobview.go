@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/launch"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -35,8 +36,8 @@ type jobView struct {
 	runsDir string
 	isRun   bool
 	started time.Time
-	j       *job
-	s       jobState
+	j       *launch.Job
+	s       launch.State
 
 	status *pill
 	steps  *widget.Table
@@ -103,20 +104,20 @@ func newJobView(title string, args []string, runsDir string, back, showTargets f
 }
 
 // attach starts showing a job.
-func (v *jobView) attach(j *job) {
+func (v *jobView) attach(j *launch.Job) {
 	v.j = j
 	v.refresh()
 }
 
 // fail shows a job that never started.
 func (v *jobView) fail(err error) {
-	v.s = jobState{Done: true, Exit: -1, Log: err.Error()}
+	v.s = launch.State{Done: true, Exit: -1, Log: err.Error()}
 	v.render()
 }
 
 func (v *jobView) refresh() {
 	if v.j != nil {
-		v.s = v.j.state()
+		v.s = v.j.State()
 	}
 	v.render()
 }
@@ -186,10 +187,10 @@ func (v *jobView) stopOrKill() {
 		return
 	}
 	if v.s.Stopping {
-		_ = v.j.kill()
+		_ = v.j.Kill()
 		return
 	}
-	if err := v.j.stop(); err != nil {
+	if err := v.j.Stop(); err != nil {
 		v.s.Log += "could not stop the run: " + err.Error() + "\n"
 		v.render()
 	}

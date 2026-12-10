@@ -12,6 +12,7 @@ import (
 
 	"fyne.io/fyne/v2/test"
 
+	"github.com/jmurray2011/testease/internal/launch"
 	"github.com/jmurray2011/testease/internal/livebrowser"
 	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
@@ -211,10 +212,10 @@ func TestLiveViewShowsTheNewestBrowserFrame(t *testing.T) {
 }
 
 func TestJobsAreStartedWithLiveBrowserUnlessSetAlready(t *testing.T) {
-	if got := jobEnv([]string{"PATH=/bin"}); got[len(got)-1] != "TESTEASE_LIVE_BROWSER=1" {
+	if got := launch.Env([]string{"PATH=/bin"}); got[len(got)-1] != "TESTEASE_LIVE_BROWSER=1" {
 		t.Errorf("jobEnv = %v, want live browser on", got)
 	}
-	if got := jobEnv([]string{"TESTEASE_LIVE_BROWSER=0"}); len(got) != 1 {
+	if got := launch.Env([]string{"TESTEASE_LIVE_BROWSER=0"}); len(got) != 1 {
 		t.Errorf("jobEnv = %v, want the person's own setting kept", got)
 	}
 }

@@ -136,7 +136,7 @@ func newRoot() *cobra.Command {
 		validateCmd(), planCmd(), doctorCmd(), runCmd(), judgeCmd(), renderCmd(), runsCmd(), scenariosCmd(), backendsCmd(),
 	}
 	advancedCommands := []*cobra.Command{
-		reproduceCmd(), campaignCmd(), batchCmd(), followCmd(), packageCmd(), publishCmd(), reapCmd(), importCmd(), targetsCmd(),
+		reproduceCmd(), campaignCmd(), batchCmd(), followCmd(), packageCmd(), publishCmd(), reapCmd(), importCmd(), targetsCmd(), serveCmd(),
 	}
 	for _, cmd := range coreCommands {
 		cmd.GroupID = "core"

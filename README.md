@@ -148,6 +148,25 @@ its checks and `make desktop` builds it. It follows the system's light or dark
 mode. It finds the runs directory from `--runs-dir`, then `TESTEASE_RUNS_DIR`,
 then the folder last chosen in the app.
 
+The web interface is part of `testease` itself, so it needs nothing beyond
+the one static binary:
+
+    testease serve --runs-dir scenario-runs --scenario-root scenarios
+    testease web interface on http://127.0.0.1:7357
+
+It shows the same things as the desktop app, worked out by the same code
+(`internal/readout`): the runs list with each scenario's recent history, a
+record's steps, output, facts and verdicts, a matrix run as a grid, two or
+more runs compared, and a running step's output and browser frames live. From
+it you can judge a record and check or run a scenario from a form built from
+its params. Runs it starts call this `testease`, the same as the desktop app.
+
+It listens on `127.0.0.1` only and has no login: a page served there starts
+runs with your credentials, so `--addr` refuses any address that is not
+loopback, and the server refuses requests whose Host is not a loopback name or
+that change something without its own pages' header. Stopping the server with
+Ctrl+C stops the runs it started cleanly first; a second Ctrl+C exits at once.
+
 Some tests need real infrastructure and are skipped without it: a Docker daemon
 for the provider tests, and `TESTEASE_TEST_WINDOWS_CONTEXT` for the Windows
 probe. Skipped tests are reported.

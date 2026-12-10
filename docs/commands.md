@@ -59,6 +59,8 @@ the main README for the record layout.
     reap       list targets and remove only those with enough release proof.
     import     read a run.tsv written before testease into a record.
     targets    the targets standing right now, and how to get onto them.
+    serve      the web interface: browse records and start runs in a browser,
+               on 127.0.0.1 only.
 
 ## Exit codes
 

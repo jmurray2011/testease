@@ -27,6 +27,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/jmurray2011/testease/internal/library"
 )
@@ -53,8 +55,13 @@ type Server struct {
 	// AWSProfile and AWSRegion are passed to every run and doctor started
 	// here, so they fetch library inputs with the server's account.
 	AWSProfile, AWSRegion string
+	// Scenarios, when set, is where scenarios live: ScenarioRoot is then a
+	// local copy pulled from it, and edits made here are saved to it.
+	Scenarios *library.Scenarios
 
-	jobs *jobs
+	jobs     *jobs
+	pullMu   sync.Mutex
+	pulledAt time.Time
 }
 
 // changeHeader must be on every request that changes something. A browser
@@ -82,6 +89,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/live", s.live)
 	mux.HandleFunc("GET /api/frame", s.frame)
 	mux.HandleFunc("GET /api/scenarios", s.scenarios)
+	mux.HandleFunc("GET /api/scenario-files", s.scenarioFiles)
+	mux.HandleFunc("POST /api/scenario-files", s.saveScenarioFile)
+	mux.HandleFunc("GET /api/scenario-history", s.scenarioHistory)
+	mux.HandleFunc("GET /api/scenario-version", s.scenarioVersion)
 	mux.HandleFunc("GET /api/inputs", s.listInputs)
 	mux.HandleFunc("POST /api/inputs", s.putInput)
 	mux.HandleFunc("GET /api/batches", s.batches)

@@ -77,6 +77,7 @@ const routes = {
   live: pageLive,
   scenarios: pageScenarios,
   scenario: pageScenario,
+  edit: pageEdit,
   inputs: pageInputs,
   jobs: pageJobs,
   job: pageJob,
@@ -84,7 +85,7 @@ const routes = {
   campaigns: pageCampaigns,
   settings: pageSettings,
 };
-const sectionOf = { run: "runs", compare: "runs", live: "runs", scenario: "scenarios", job: "jobs" };
+const sectionOf = { run: "runs", compare: "runs", live: "runs", scenario: "scenarios", edit: "scenarios", job: "jobs" };
 
 function route() {
   clearInterval(timer);
@@ -404,8 +405,19 @@ async function pageScenarios() {
     show(bar(h("h1", {}, "Scenarios")), h("div", { class: "message" }, "No scenario root. Start the server with --scenario-root or TESTEASE_SCENARIO_ROOT set."));
     return;
   }
+  const newName = h("input", { type: "text", placeholder: "new-scenario-name", autocomplete: "off", id: "new-name" });
+  const status = h("div", {});
+  const create = async (e) => {
+    e.preventDefault();
+    try {
+      await post("/api/scenario-files", { name: newName.value.trim(), create: true });
+      location.hash = "#/edit?" + qs({ name: newName.value.trim() });
+    } catch (err) { fill(status, h("div", { class: "error" }, err.message)); }
+  };
   show(
-    bar(h("h1", {}, "Scenarios"), h("span", { class: "muted" }, `${data.scenarios.length} under ${data.root}`)),
+    bar(h("h1", {}, "Scenarios"), h("span", { class: "muted" }, `${data.scenarios.length} under ${data.root}`),
+      me.can_start ? h("form", { class: "inline", onsubmit: create }, newName, h("button", { class: "primary", type: "submit" }, "New scenario")) : null),
+    status,
     data.problem ? h("div", { class: "error" }, data.problem) : null,
     data.scenarios.length ? h("table", { class: "list" },
       h("thead", {}, h("tr", {}, ["Scenario", "Question", "Params"].map((t) => h("th", {}, t)))),
@@ -476,7 +488,8 @@ async function pageScenario(params) {
     } catch (e) { fill(status, h("div", { class: "error" }, e.message)); }
   };
   show(
-    bar(h("span", {}, h("a", { href: "#/scenarios" }, "← Scenarios"), " / ", h("span", { class: "crumb" }, name))),
+    bar(h("span", {}, h("a", { href: "#/scenarios" }, "← Scenarios"), " / ", h("span", { class: "crumb" }, name)),
+      h("a", { class: "button", href: "#/edit?" + qs({ name }) }, me.can_start ? "Edit files" : "View files")),
     s.question ? h("p", { style: "white-space:pre-wrap;max-width:780px" }, s.question.trim()) : null,
     s.problem ? h("div", { class: "error" }, s.problem) : null,
     status, form,
@@ -551,6 +564,61 @@ async function pageInputs() {
         me.sign_in ? h("td", {}, it.by || "—") : null)))) : h("div", { class: "message" }, "Nothing uploaded yet."),
     h("footer", { class: "note" }, `${names.length} ${names.length === 1 ? "name" : "names"}, ${data.items.length} ${data.items.length === 1 ? "upload" : "uploads"}. Bytes are kept under their SHA-256, so the same file is stored once, and a run's record names the exact bytes it used.`),
   );
+}
+
+// ------------------------------------------------------------------- Edit
+
+async function pageEdit(params) {
+  const name = params.get("name");
+  const files = await api("/api/scenario-files?" + qs({ name }));
+  const history = await api("/api/scenario-history?" + qs({ name }));
+  const want = params.get("path") || (files[0] && files[0].path);
+  let current = files.find((f) => f.path === want) || { path: want || "", content: "", hash: "" };
+  const editor = h("textarea", { class: "editor", spellcheck: "false", readOnly: !me.can_start || current.binary });
+  editor.value = current.binary ? "This file is not text, or is too large to edit here." : current.content;
+  const status = h("div", {});
+  const dirty = () => editor.value !== (current.content || "");
+  const save = async () => {
+    try {
+      await post("/api/scenario-files", { name, path: current.path, content: editor.value, base: current.hash || "" });
+      location.hash = "#/edit?" + qs({ name, path: current.path, saved: Date.now() });
+    } catch (e) { fill(status, h("div", { class: "error pre" }, e.message)); }
+  };
+  editor.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (me.can_start) save(); }
+    if (e.key === "Tab") { e.preventDefault(); editor.setRangeText("  ", editor.selectionStart, editor.selectionEnd, "end"); }
+  });
+  const newPath = h("input", { type: "text", placeholder: "probes/new.sh", autocomplete: "off" });
+  const mine = history.filter((c) => c.path === current.path);
+  show(
+    bar(h("span", {}, h("a", { href: "#/scenarios" }, "← Scenarios"), " / ", h("a", { href: "#/scenario?" + qs({ name }) }, name), " / ", h("span", { class: "crumb" }, current.path || "new file")),
+      me.can_start && !current.binary ? h("button", { class: "primary", onclick: save }, "Save") : null),
+    params.get("saved") ? h("div", { class: "message" }, `Saved ${current.path}. The scenario loads as a run would load it.`) : null,
+    status,
+    h("div", { class: "edit" },
+      h("nav", { class: "files" },
+        files.map((f) => h("a", { href: "#/edit?" + qs({ name, path: f.path }), class: f.path === current.path ? "on mono" : "mono" }, f.path)),
+        me.can_start ? h("form", { onsubmit: (e) => { e.preventDefault(); if (newPath.value.trim()) location.hash = "#/edit?" + qs({ name, path: newPath.value.trim() }); } },
+          newPath, h("button", { type: "submit" }, "Add file")) : null),
+      h("div", {}, editor,
+        h("p", { class: "hint" }, me.can_start ? "Saving checks the scenario the way a run loads it first, and keeps the version it replaced. Ctrl+S saves." : "Only operators can edit scenarios here."))),
+    h("section", {}, h("h3", {}, "Versions of " + (current.path || "this file")),
+      mine.length ? h("table", { class: "list" },
+        h("thead", {}, h("tr", {}, ["Saved", me.sign_in ? "By" : null, "SHA-256", ""].filter((t) => t !== null).map((t) => h("th", {}, t)))),
+        h("tbody", {}, mine.map((v) => h("tr", {},
+          h("td", {}, new Date(v.at).toLocaleString()), me.sign_in ? h("td", {}, v.by || "—") : null,
+          h("td", { class: "mono" }, v.sha256 ? shortSha(v.sha256) : "—"),
+          h("td", {}, v.latest ? h("span", { class: "muted" }, "current") : me.can_start ? h("button", { class: "link", onclick: async () => {
+            if (dirty() && !editor.dataset.warned) { editor.dataset.warned = "1"; fill(status, h("div", { class: "message" }, "You have unsaved changes. Click again to replace them with this version.")); return; }
+            try {
+              const got = await api("/api/scenario-version?" + qs({ name, path: v.path, id: v.id }));
+              editor.value = got.content;
+              fill(status, h("div", { class: "message" }, `Loaded the version saved ${new Date(v.at).toLocaleString()}. Save to make it current again.`));
+            } catch (e) { fill(status, h("div", { class: "error" }, e.message)); }
+          } }, "Load this version") : null))))) :
+        h("p", { class: "muted" }, "No saved versions yet.")),
+  );
+  window.onbeforeunload = null;
 }
 
 // --------------------------------------------------------------- Activity

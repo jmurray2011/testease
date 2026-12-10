@@ -605,3 +605,37 @@ bundle of `s3` entries under `<runs-dir>/.testease-web/bundles/` and passes it
 with the server's `--aws-profile` and `--aws-region`, so the record pins the
 exact digest it used and the record page shows it. The server's AWS account
 needs `s3:GetObject`, `s3:PutObject` and `s3:ListBucket` on the prefix.
+
+### Scenarios in S3, edited on the page
+
+`--scenario-root` may be an `s3://bucket/prefix` instead of a folder. Give
+scenarios their own prefix beside the library's, for example
+`s3://team-inputs/testease/scenarios` next to `--library s3://team-inputs/testease`.
+The server pulls a copy into `<runs-dir>/.testease-web/scenarios` at startup
+and before each run or doctor. Each run starts from a frozen copy of its
+scenario under `.testease-web/snapshots/`, so a save cannot change a run that
+is still going. To seed the prefix from a checkout:
+
+    aws s3 sync scenarios/ s3://team-inputs/testease/scenarios/
+
+Operators can create a scenario on the Scenarios page and edit any of its
+text files from the scenario's "Edit files" page. Before a save is written,
+the scenario is loaded exactly as a run would load it: if the manifest does
+not parse, names a probe that is not there, or names another scenario, the save
+is refused and nothing changes. A save over a file someone else saved since
+you opened it is refused too. Each save is written to S3 with the editor's
+email and the file's SHA-256 as object metadata.
+
+Turn on versioning for the bucket (`aws s3api put-bucket-versioning --bucket
+<bucket> --versioning-configuration Status=Enabled`). The edit page then lists
+each file's versions with who saved them, and any of them can be loaded back
+into the editor and saved again. Without versioning a save overwrites the
+version before it, and `serve` says so when it starts. Records pin each
+scenario's hash, so runs made before an edit still say what they ran. The
+server's AWS account needs `s3:GetObject`, `s3:GetObjectVersion`,
+`s3:PutObject`, `s3:ListBucket`, `s3:ListBucketVersions` and
+`s3:GetBucketVersioning` on the prefix.
+
+With a local `--scenario-root` the same pages edit the folder in place. Each
+save keeps the version it replaced under `<scenario-root>/.testease-history/`
+with who saved it.

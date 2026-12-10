@@ -159,6 +159,9 @@ func TestAViewerReadsButCannotJudgeOrRun(t *testing.T) {
 	if code := call(t, c, http.MethodPost, ts.URL+"/api/inputs?name=agent", "bytes"); code != http.StatusForbidden {
 		t.Errorf("a viewer uploaded: %d", code)
 	}
+	if code := call(t, c, http.MethodPost, ts.URL+"/api/scenario-files", `{"name":"x","create":true}`); code != http.StatusForbidden {
+		t.Errorf("a viewer made a scenario: %d", code)
+	}
 	if code := call(t, c, http.MethodGet, ts.URL+"/api/inputs", ""); code != http.StatusOK {
 		t.Errorf("a viewer could not list inputs: %d", code)
 	}

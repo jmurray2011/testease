@@ -174,7 +174,10 @@ Postgres; the tables are created at startup. Everyone in the org's email
 domains who signs in may read; only the people named under `operators` may
 judge and start runs. With `--library s3://bucket/prefix`, operators upload
 installers, suites and other inputs on an Inputs page and pick them in the run
-form by SHA-256. See "A shared web interface" in `docs/operations.md`.
+form by SHA-256. Scenarios can live in S3 too (`--scenario-root s3://...`):
+operators create and edit them on the page, each save is checked by loading the
+scenario as a run would, and S3 versioning keeps who changed what. See "A
+shared web interface" in `docs/operations.md`.
 
 Some tests need real infrastructure and are skipped without it: a Docker daemon
 for the provider tests, and `TESTEASE_TEST_WINDOWS_CONTEXT` for the Windows

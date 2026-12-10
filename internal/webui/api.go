@@ -568,11 +568,17 @@ type paramView struct {
 	Secret  bool   `json:"secret"`
 }
 
-func (s *Server) scenarios(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) scenarios(w http.ResponseWriter, r *http.Request) {
 	out := map[string]any{"root": s.ScenarioRoot, "scenarios": []scenarioView{}}
 	if s.ScenarioRoot == "" {
 		writeJSON(w, out)
 		return
+	}
+	if s.Scenarios != nil {
+		out["root"] = s.Scenarios.Root()
+		if err := s.pullScenarios(r.Context(), false); err != nil {
+			out["problem"] = err.Error()
+		}
 	}
 	names, err := scenario.Names(s.ScenarioRoot)
 	if err != nil {

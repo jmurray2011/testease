@@ -164,3 +164,13 @@ button.link { background: none; padding: 0; color: var(--primary); font-weight: 
 
 tr.older td { color: var(--muted); }
 progress { vertical-align: middle; width: 200px; }
+
+.edit { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: start; margin: 12px 0; }
+.edit .files { display: flex; flex-direction: column; gap: 2px; }
+.edit .files a { padding: 5px 8px; border-radius: 6px; color: var(--fg); text-decoration: none; font-size: 13px; overflow-wrap: anywhere; }
+.edit .files a.on { background: var(--selected); }
+.edit .files a:hover { background: var(--hover); }
+.edit .files form { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+textarea.editor { min-height: 480px; font-size: 13px; line-height: 1.45; tab-size: 2; white-space: pre; }
+form.inline { display: inline-flex; gap: 8px; align-items: center; }
+.pre { white-space: pre-wrap; }

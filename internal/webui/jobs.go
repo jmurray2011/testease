@@ -169,8 +169,18 @@ func (s *Server) args(ctx context.Context, req jobRequest) (title string, args [
 		if req.Scenario == "" || strings.ContainsAny(req.Scenario, `/\`) || req.Scenario == ".." {
 			return "", nil, fmt.Errorf("%q is not a scenario name", req.Scenario)
 		}
+		// A run starts from what is in S3 now, not what was pulled a while ago.
+		root := s.ScenarioRoot
+		if s.Scenarios != nil {
+			if err := s.pullScenarios(ctx, true); err != nil {
+				return "", nil, err
+			}
+			if root, err = s.snapshot(req.Scenario); err != nil {
+				return "", nil, err
+			}
+		}
 		r := launch.Request{
-			RunsDir: s.RunsDir, ScenarioRoot: s.ScenarioRoot, Scenario: req.Scenario,
+			RunsDir: s.RunsDir, ScenarioRoot: root, Scenario: req.Scenario,
 			Params: req.Params, Matrix: req.Matrix, Target: req.Target, Keep: req.Keep, Extra: req.Extra,
 		}
 		title = "Run " + req.Scenario

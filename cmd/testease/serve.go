@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -38,7 +39,10 @@ func serveCmd() *cobra.Command {
 			"HTTPS, with --tls-cert and --tls-key or behind a proxy that terminates TLS.\n\n" +
 			"With --library s3://bucket/prefix, operators upload the files scenarios\n" +
 			"consume on the Inputs page, and the run form binds each input to one of\n" +
-			"them by SHA-256. Runs fetch them with --aws-profile's account.",
+			"them by SHA-256. Runs fetch them with --aws-profile's account.\n\n" +
+			"--scenario-root may be s3://bucket/prefix: scenarios then live in S3, the\n" +
+			"server runs from a copy it pulls, and edits made on the pages are saved to\n" +
+			"S3 with the editor's email. Turn on bucket versioning to keep history.",
 		Args: cobra.NoArgs,
 		RunE: doServe,
 	}
@@ -67,7 +71,12 @@ func doServe(cmd *cobra.Command, _ []string) error {
 		return err
 	}
 	root := flagString(cmd, "scenario-root")
-	if root != "" {
+	remoteRoot := ""
+	if strings.HasPrefix(root, "s3://") {
+		// Scenarios live in S3; runs start from a copy pulled into the runs
+		// directory.
+		remoteRoot, root = root, filepath.Join(runsDir, ".testease-web", "scenarios")
+	} else if root != "" {
 		if abs, err := filepath.Abs(root); err == nil {
 			root = abs
 		}
@@ -82,6 +91,34 @@ func doServe(cmd *cobra.Command, _ []string) error {
 	s := &webui.Server{
 		RunsDir: runsDir, ScenarioRoot: root, Testease: self, Version: toolRef().Version,
 		AWSProfile: flagString(cmd, "aws-profile"), AWSRegion: flagString(cmd, "aws-region"),
+	}
+	if remoteRoot != "" {
+		if s.AWSProfile == "" {
+			return errors.New("an s3:// --scenario-root needs --aws-profile (or TESTEASE_AWS_PROFILE): testease will not pick an account for you")
+		}
+		lib := flagString(cmd, "library")
+		if lib != "" && strings.HasPrefix(strings.TrimSuffix(lib, "/")+"/", strings.TrimSuffix(remoteRoot, "/")+"/") {
+			return fmt.Errorf("the library %s is inside the scenario root %s, so every input would be pulled as a scenario: give scenarios their own prefix, such as %s",
+				lib, remoteRoot, strings.TrimSuffix(lib, "/")+"/scenarios")
+		}
+		s.Scenarios, err = library.NewScenarios(remoteRoot, ssmbackend.Client{Profile: s.AWSProfile, Region: s.AWSRegion})
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(cmd.Context(), 2*time.Minute)
+		versioned, verr := s.Scenarios.Versioned(ctx)
+		perr := s.Scenarios.Pull(ctx, root)
+		cancel()
+		if perr != nil {
+			return perr
+		}
+		switch {
+		case verr != nil:
+			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "could not tell whether %s keeps versions: %v\n", remoteRoot, verr)
+		case !versioned:
+			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "%s does not keep versions: turn on bucket versioning, or a save overwrites the version before it for good\n", remoteRoot)
+		}
+		s.ScenarioRoot = root
 	}
 	if lib := flagString(cmd, "library"); lib != "" {
 		if s.AWSProfile == "" {

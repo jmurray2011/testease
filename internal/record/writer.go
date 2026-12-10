@@ -89,14 +89,32 @@ func WriterLocked(dir string) (bool, error) {
 		return false, err
 	}
 	defer func() { _ = f.Close() }()
-	if err := lockExclusive(f); err != nil {
-		if lockContended(err) {
+	// A closed writer's lock can outlive it by a moment: a process forked by
+	// this one while the writer's file was open shares that open file, and
+	// with it the lock, until it execs. A writer that is really running holds
+	// the lock for the whole run, so asking again a few times tells the two
+	// apart without ever calling a live writer finished.
+	for try := 0; ; try++ {
+		err := lockExclusive(f)
+		if err == nil {
+			return false, nil
+		}
+		if !lockContended(err) {
+			return false, err
+		}
+		if try == lockRetries {
 			return true, nil
 		}
-		return false, err
+		time.Sleep(lockRetryEvery)
 	}
-	return false, nil
 }
+
+// lockRetries and lockRetryEvery bound how long WriterLocked waits out a lock
+// held only by a fork that has not yet exec'd.
+const (
+	lockRetries    = 5
+	lockRetryEvery = 50 * time.Millisecond
+)
 
 // tornTail reports whether the events file ends mid-line.
 func tornTail(path string) (bool, error) {

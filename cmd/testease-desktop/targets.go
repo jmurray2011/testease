@@ -15,6 +15,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 	"github.com/jmurray2011/testease/internal/runnerid"
 )
@@ -331,7 +332,7 @@ func (v *targetsView) reload() {
 	if need := v.missing(); need != "" {
 		v.all, v.notices = nil, nil
 		showMessage(v.message, need)
-		v.count.SetText(plural(0, "target"))
+		v.count.SetText(readout.Plural(0, "target"))
 		v.table.Refresh()
 		return
 	}
@@ -362,7 +363,7 @@ func (v *targetsView) reload() {
 				v.all, v.notices = got.Targets, got.Notices
 				v.showNotes()
 			}
-			v.count.SetText(plural(len(v.all), "target"))
+			v.count.SetText(readout.Plural(len(v.all), "target"))
 			v.clearPick()
 			v.table.UnselectAll()
 			v.table.Refresh()
@@ -413,7 +414,7 @@ func (v *targetsView) pick(row int) {
 	if t.Shell == "" {
 		// A cloud target has no shell to print; what there is to know is
 		// why reap would or would not remove it.
-		v.shell.SetText(orDash(t.Reason))
+		v.shell.SetText(readout.OrDash(t.Reason))
 		v.copy.Disable()
 	} else {
 		v.shell.SetText(t.Shell)
@@ -479,7 +480,7 @@ func (v *targetsView) removeKept() {
 				return
 			}
 			msg := fmt.Sprintf("testease reap would remove %s:\n\n%s\n\nRemove %s?",
-				plural(len(lines), "item"), strings.Join(lines, "\n"), map[bool]string{true: "it", false: "them"}[len(lines) == 1])
+				readout.Plural(len(lines), "item"), strings.Join(lines, "\n"), map[bool]string{true: "it", false: "them"}[len(lines) == 1])
 			v.showNotes()
 			v.ask("Remove kept targets?", msg, v.reap)
 		})
@@ -528,13 +529,13 @@ func (v *targetsView) cell(row, col int) (string, pillKind, bool) {
 		if t.Cell != "" {
 			host = t.Cell + " · " + host
 		}
-		return orDash(host), pillNeutral, false
+		return readout.OrDash(host), pillNeutral, false
 	case tcolRunID:
-		return orDash(t.RunID), pillNeutral, false
+		return readout.OrDash(t.RunID), pillNeutral, false
 	case tcolFate:
 		return fateWords(t.Fate)
 	case tcolCreated:
-		return orDash(t.Created), pillNeutral, false
+		return readout.OrDash(t.Created), pillNeutral, false
 	}
 	return "", pillNeutral, false
 }
@@ -552,7 +553,7 @@ func fateWords(fate string) (string, pillKind, bool) {
 	case "unprovable":
 		return "owner unknown", pillBad, true
 	default:
-		return orDash(fate), pillNeutral, true
+		return readout.OrDash(fate), pillNeutral, true
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 
 	"fyne.io/fyne/v2/test"
 
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -44,7 +45,7 @@ func TestASecretLookingParamIsNotShown(t *testing.T) {
 			t.Errorf("%q is on screen:\n%s", secret, shown)
 		}
 	}
-	for _, want := range []string{"sso_password=" + hidden, "version=1.2.3", "admin.password " + hidden} {
+	for _, want := range []string{"sso_password=" + readout.Hidden, "version=1.2.3", "admin.password " + readout.Hidden} {
 		if !strings.Contains(shown, want) {
 			t.Errorf("want %q on screen:\n%s", want, shown)
 		}
@@ -55,12 +56,12 @@ func TestOnlyNamesThatSaySecretAreHidden(t *testing.T) {
 	t.Parallel()
 
 	for _, name := range []string{"password", "sso_password", "DB_PASSWD", "api-key", "apikey", "token", "client_secret", "private_key", "credentials", "passphrase"} {
-		if !looksSecret(name) {
+		if !readout.LooksSecret(name) {
 			t.Errorf("%q not treated as secret", name)
 		}
 	}
 	for _, name := range []string{"version", "channel", "from", "to", "host", "key_count", "keyboard"} {
-		if looksSecret(name) {
+		if readout.LooksSecret(name) {
 			t.Errorf("%q treated as secret", name)
 		}
 	}

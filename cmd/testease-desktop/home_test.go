@@ -7,6 +7,7 @@ import (
 	"fyne.io/fyne/v2/test"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // Home opens on an answer: what ran today, what judges said of it, what is
@@ -23,7 +24,7 @@ func TestTodayIsCountedFromRunIDsInUTC(t *testing.T) {
 	}
 	status := func(r browse.Run) string {
 		if r.RunID == "db-20261124T130000Z" {
-			return statusRunning
+			return readout.StatusRunning
 		}
 		return r.Status
 	}
@@ -154,11 +155,11 @@ func TestHomeSaysWhenNothingNeedsALook(t *testing.T) {
 func TestNeedsALookSaysWhatTheRecordSays(t *testing.T) {
 	failed := judgedRun("a-20261124T090000Z", "a", false)
 	failed.Verdicts[0].Verdict = "regressed"
-	if got := attentionWord(failed); got != "regressed" {
+	if got := readout.AttentionWord(failed); got != "regressed" {
 		t.Errorf("failed run reads %q", got)
 	}
 	broken := browse.Run{Status: "probe-fail"}
-	if got := attentionWord(broken); got != "probe-fail" {
+	if got := readout.AttentionWord(broken); got != "probe-fail" {
 		t.Errorf("broken run reads %q", got)
 	}
 }

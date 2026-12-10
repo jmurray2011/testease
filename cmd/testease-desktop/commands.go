@@ -11,6 +11,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -208,7 +209,7 @@ func compareCandidates(runsDir, dir string) []browse.Run {
 			out = append(out, r)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return takenAt(out[i].RunID) > takenAt(out[j].RunID) })
+	sort.SliceStable(out, func(i, j int) bool { return readout.TakenAt(out[i].RunID) > readout.TakenAt(out[j].RunID) })
 	return out
 }
 

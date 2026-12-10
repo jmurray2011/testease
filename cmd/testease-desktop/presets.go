@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -24,12 +25,12 @@ type preset struct {
 func presetOf(r runRequest) preset {
 	p := preset{Params: map[string]string{}, Matrix: map[string]string{}, Target: r.Target, Keep: r.Keep, Extra: r.Extra}
 	for k, v := range r.Params {
-		if v != "" && !looksSecret(k) {
+		if v != "" && !readout.LooksSecret(k) {
 			p.Params[k] = v
 		}
 	}
 	for k, v := range r.Matrix {
-		if v != "" && !looksSecret(k) {
+		if v != "" && !readout.LooksSecret(k) {
 			p.Matrix[k] = v
 		}
 	}
@@ -68,7 +69,7 @@ func savePresets(scenario string, all map[string]preset) {
 func againRequest(d browse.Detail, m *record.Matrix) (r runRequest, dropped []string) {
 	r = runRequest{Params: map[string]string{}, Matrix: map[string]string{}}
 	for k, v := range d.Params {
-		if looksSecret(k) {
+		if readout.LooksSecret(k) {
 			dropped = append(dropped, k)
 			continue
 		}

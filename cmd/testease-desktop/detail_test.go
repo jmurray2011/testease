@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -157,7 +158,7 @@ func TestLongOutputShowsItsTailAndSaysSo(t *testing.T) {
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	got := readTail(path, 16)
+	got := readout.ReadTail(path, 16)
 	if !strings.HasSuffix(got, "the end\n") || !strings.Contains(got, "showing the last") {
 		t.Errorf("tail = %q", got)
 	}

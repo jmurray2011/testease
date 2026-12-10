@@ -15,6 +15,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // attentionLength is how many runs Home calls out.
@@ -36,20 +37,20 @@ func summarize(runs []browse.Run, status func(browse.Run) string, now time.Time)
 	latest := map[string]browse.Run{}
 	for _, r := range runs {
 		st := status(r)
-		if st == statusRunning {
+		if st == readout.StatusRunning {
 			s.Running++
 		}
-		if strings.HasPrefix(takenAt(r.RunID), day) {
+		if strings.HasPrefix(readout.TakenAt(r.RunID), day) {
 			s.Today++
-			switch outcomeOf(r) {
-			case outcomePassed:
+			switch readout.OutcomeOf(r) {
+			case readout.Passed:
 				s.TodayJudged++
 				s.TodayPassed++
-			case outcomeFailed:
+			case readout.Failed:
 				s.TodayJudged++
 			}
 		}
-		if o := outcomeOf(r); o == outcomeIncomplete {
+		if o := readout.OutcomeOf(r); o == readout.Incomplete {
 			continue
 		}
 		if prev, ok := latest[r.Scenario]; !ok || later(r, prev) {
@@ -57,7 +58,7 @@ func summarize(runs []browse.Run, status func(browse.Run) string, now time.Time)
 		}
 	}
 	for _, r := range latest {
-		if o := outcomeOf(r); o == outcomeFailed || o == outcomeBroken {
+		if o := readout.OutcomeOf(r); o == readout.Failed || o == readout.Broken {
 			s.Attention = append(s.Attention, r)
 		}
 	}
@@ -68,19 +69,8 @@ func summarize(runs []browse.Run, status func(browse.Run) string, now time.Time)
 	return s
 }
 
-// attentionWord is what the record itself says went wrong: the failing
-// judge's verdict, or the status a broken measurement recorded.
-func attentionWord(r browse.Run) string {
-	for _, v := range r.Verdicts {
-		if v.Current && v.Shipped && !v.Passed {
-			return v.Verdict
-		}
-	}
-	return r.Status
-}
-
 func later(a, b browse.Run) bool {
-	ta, tb := takenAt(a.RunID), takenAt(b.RunID)
+	ta, tb := readout.TakenAt(a.RunID), readout.TakenAt(b.RunID)
 	if ta != tb {
 		return ta > tb
 	}
@@ -95,7 +85,7 @@ type homeView struct {
 	now          func() time.Time
 
 	summary   homeSummary
-	scenarios []scenarioHistory
+	scenarios []readout.ScenarioHistory
 
 	tiles        [4]*tile
 	chart        *daysChart
@@ -132,7 +122,7 @@ func newHomeView(dir string, openRun, openScenario func(string)) *homeView {
 			r := v.summary.Attention[i]
 			c := o.(*fyne.Container)
 			box := c.Objects[0].(*fyne.Container)
-			box.Objects[0].(*pill).Set(attentionWord(r), pillBad)
+			box.Objects[0].(*pill).Set(readout.AttentionWord(r), pillBad)
 			box.Refresh()
 			c.Objects[1].(*widget.Label).SetText(r.RunID)
 		},
@@ -150,7 +140,7 @@ func newHomeView(dir string, openRun, openScenario func(string)) *homeView {
 			rate := widget.NewLabel("")
 			last := widget.NewLabel("")
 			last.Importance = widget.LowImportance
-			return container.New(&fixedColumns{widths: []float32{220, historyLength*stripCell + 16, 190, 120, 160}},
+			return container.New(&fixedColumns{widths: []float32{220, readout.HistoryLength*stripCell + 16, 190, 120, 160}},
 				name, container.NewCenter(newStrip()), rate, container.NewHBox(newPill("", pillNeutral)), last)
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
@@ -218,8 +208,8 @@ func (v *homeView) reload() {
 	} else {
 		v.message.Hide()
 	}
-	v.summary = summarize(runs, statusOf, v.now())
-	v.scenarios = histories(runs)
+	v.summary = summarize(runs, readout.StatusOf, v.now())
+	v.scenarios = readout.Histories(runs)
 
 	s := v.summary
 	v.tiles[0].Set(fmt.Sprint(s.Today), "UTC day")
@@ -248,17 +238,17 @@ func (v *homeView) reload() {
 	v.scenarioList.Refresh()
 }
 
-func rateText(h scenarioHistory) string {
+func rateText(h readout.ScenarioHistory) string {
 	rate, ok := h.PassRate()
 	if !ok {
-		return fmt.Sprintf("none of %s judged", plural(h.Runs, "run"))
+		return fmt.Sprintf("none of %s judged", readout.Plural(h.Runs, "run"))
 	}
 	return fmt.Sprintf("%.0f%% of %d judged", rate*100, h.Judged)
 }
 
 // flakinessText names a scenario that changes its mind. Fewer than four
 // judged runs is too few to call.
-func flakinessText(h scenarioHistory) (string, pillKind) {
+func flakinessText(h readout.ScenarioHistory) (string, pillKind) {
 	if h.Judged < 4 {
 		return "", pillNeutral
 	}
@@ -344,7 +334,7 @@ func (r *tileRenderer) Destroy()                     {}
 // strip is a scenario's recent runs as a row of squares, oldest left.
 type strip struct {
 	widget.BaseWidget
-	points []historyPoint
+	points []readout.HistoryPoint
 }
 
 const stripCell = 12
@@ -355,14 +345,14 @@ func newStrip() *strip {
 	return s
 }
 
-func (s *strip) Set(points []historyPoint) {
+func (s *strip) Set(points []readout.HistoryPoint) {
 	s.points = points
 	s.Refresh()
 }
 
 func (s *strip) CreateRenderer() fyne.WidgetRenderer {
 	r := &stripRenderer{s: s}
-	for i := 0; i < historyLength; i++ {
+	for i := 0; i < readout.HistoryLength; i++ {
 		c := canvas.NewRectangle(nil)
 		c.CornerRadius = 2
 		r.cells = append(r.cells, c)
@@ -384,7 +374,7 @@ func (r *stripRenderer) Layout(fyne.Size) {
 }
 
 func (r *stripRenderer) MinSize() fyne.Size {
-	return fyne.NewSize(historyLength*stripCell, stripCell+2)
+	return fyne.NewSize(readout.HistoryLength*stripCell, stripCell+2)
 }
 
 func (r *stripRenderer) Refresh() {
@@ -410,13 +400,13 @@ func (r *stripRenderer) Destroy() {}
 
 // outcomeColor keeps the app's pairing: blue for a judge's pass, orange for a
 // fail, and quieter shades for what no judge decided.
-func outcomeColor(o outcome) color.Color {
+func outcomeColor(o readout.Outcome) color.Color {
 	switch o {
-	case outcomePassed:
+	case readout.Passed:
 		return theme.Color(theme.ColorNamePrimary)
-	case outcomeFailed:
+	case readout.Failed:
 		return theme.Color(colorPillBadText)
-	case outcomeBroken:
+	case readout.Broken:
 		return theme.Color(colorMuted)
 	default:
 		return theme.Color(colorPillNeutral)
@@ -427,17 +417,17 @@ func outcomeColor(o outcome) color.Color {
 // decided is a shade barely off the background in either variant, so it gets
 // an outline too: without one the legend's "not judged" swatch and an unjudged
 // run in a strip all but vanished.
-func paintOutcome(r *canvas.Rectangle, o outcome) {
+func paintOutcome(r *canvas.Rectangle, o readout.Outcome) {
 	r.FillColor = outcomeColor(o)
 	r.StrokeWidth = 0
-	if o != outcomePassed && o != outcomeFailed && o != outcomeBroken {
+	if o != readout.Passed && o != readout.Failed && o != readout.Broken {
 		r.StrokeColor = theme.Color(theme.ColorNameDisabled)
 		r.StrokeWidth = 1
 	}
 }
 
 func legend() fyne.CanvasObject {
-	item := func(o outcome, text string) fyne.CanvasObject {
+	item := func(o readout.Outcome, text string) fyne.CanvasObject {
 		sw := canvas.NewRectangle(nil)
 		paintOutcome(sw, o)
 		sw.CornerRadius = 2
@@ -447,8 +437,8 @@ func legend() fyne.CanvasObject {
 		return container.NewHBox(container.NewCenter(sw), l)
 	}
 	return container.NewHBox(
-		item(outcomePassed, "passed"), item(outcomeFailed, "failed"),
-		item(outcomeBroken, "measurement broke"), item(outcomeUnjudged, "not judged or unfinished"),
+		item(readout.Passed, "passed"), item(readout.Failed, "failed"),
+		item(readout.Broken, "measurement broke"), item(readout.Unjudged, "not judged or unfinished"),
 	)
 }
 
@@ -471,7 +461,7 @@ func lastDays(runs []browse.Run, now time.Time, n int) []dayCount {
 		index[d] = i
 	}
 	for _, r := range runs {
-		at := takenAt(r.RunID)
+		at := readout.TakenAt(r.RunID)
 		if len(at) < 8 {
 			continue
 		}
@@ -479,12 +469,12 @@ func lastDays(runs []browse.Run, now time.Time, n int) []dayCount {
 		if !ok {
 			continue
 		}
-		switch outcomeOf(r) {
-		case outcomePassed:
+		switch readout.OutcomeOf(r) {
+		case readout.Passed:
 			days[i].Passed++
-		case outcomeFailed:
+		case readout.Failed:
 			days[i].Failed++
-		case outcomeBroken:
+		case readout.Broken:
 			days[i].Broken++
 		default:
 			days[i].Other++
@@ -588,7 +578,7 @@ func (r *daysRenderer) place() {
 func (r *daysRenderer) MinSize() fyne.Size { return fyne.NewSize(chartDays*24, 130) }
 
 func (r *daysRenderer) Refresh() {
-	outcomes := [4]outcome{outcomePassed, outcomeFailed, outcomeBroken, outcomeUnjudged}
+	outcomes := [4]readout.Outcome{readout.Passed, readout.Failed, readout.Broken, readout.Unjudged}
 	muted := theme.Color(theme.ColorNameDisabled)
 	for i, stack := range r.bars {
 		var d dayCount

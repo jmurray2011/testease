@@ -6,6 +6,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/environment"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // The Settings screen's columns.
@@ -130,7 +131,7 @@ func (v *settingsView) cell(row, col int) (string, pillKind, bool) {
 		if !s.Set {
 			return "not set", pillNeutral, false
 		}
-		return shown(s.Name, s.Value), pillNeutral, false
+		return readout.Shown(s.Name, s.Value), pillNeutral, false
 	case ecolUse:
 		switch {
 		case s.Safe:

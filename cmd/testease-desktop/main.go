@@ -23,6 +23,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // appID names the app to the OS: where it keeps its one preference, and how
@@ -325,7 +326,7 @@ func (s *shell) openRecord(dir, from string, back func()) {
 	v.render.set(func() { s.chooseRender(dir) })
 	v.compare.set(func() { s.chooseCompare(dir, func() { s.show(v, v.content) }) })
 	v.again.set(func() { s.runAgain(v) })
-	if statusOf(v.d.Run) == statusRunning {
+	if readout.StatusOf(v.d.Run) == readout.StatusRunning {
 		v.watch.set(func() {
 			l := newLiveScreen(dir, "Record", func() { s.show(v, v.content) })
 			s.show(l, l.content)

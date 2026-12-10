@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/scenario"
 )
 
@@ -103,7 +104,7 @@ func (s *shell) paletteItems() []paletteItem {
 		}
 	}
 	if runs, err := browse.List(s.dir); err == nil {
-		sort.SliceStable(runs, func(i, j int) bool { return takenAt(runs[i].RunID) > takenAt(runs[j].RunID) })
+		sort.SliceStable(runs, func(i, j int) bool { return readout.TakenAt(runs[i].RunID) > readout.TakenAt(runs[j].RunID) })
 		for _, r := range runs {
 			dir := r.Dir
 			items = append(items, paletteItem{Title: r.RunID, Kind: "Open run", Do: func() { s.openRecord(dir, "Runs", s.showRuns) }})

@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -17,6 +16,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -88,7 +88,7 @@ func newDetailViewFrom(dir, backLabel string, back func()) (*detailView, error) 
 	}
 
 	// Header: where this is, what it measured, and how to get at the files.
-	status := newPill(statusOf(d.Run), statusKind(statusOf(d.Run)))
+	status := newPill(readout.StatusOf(d.Run), statusKind(readout.StatusOf(d.Run)))
 	top := backHeader(backLabel, back, d.RunID, container.NewCenter(status), v.watch.Button, v.again.Button, v.judge.Button, v.render.Button, v.compare.Button, openFolderButton(d.Dir))
 
 	v.meta = metaParts(d)
@@ -113,7 +113,7 @@ func newDetailViewFrom(dir, backLabel string, back func()) (*detailView, error) 
 			row.Objects[0].(*widget.Label).SetText(s.Label)
 			row.Objects[1].(*fyne.Container).Objects[0].(*widget.Label).SetText(fmt.Sprint(s.Seq))
 			p := row.Objects[2].(*fyne.Container).Objects[0].(*pill)
-			p.Set(stepStatus(s), statusKind(s.Status))
+			p.Set(readout.StepStatus(s), statusKind(s.Status))
 			// The row was laid out for the template's empty pill; lay it
 			// out again for this one's word, or the word is cut off.
 			row.Refresh()
@@ -171,7 +171,7 @@ func newDetailViewFrom(dir, backLabel string, back func()) (*detailView, error) 
 
 	switch {
 	case len(d.CellList) > 0 && len(d.StepList) == 0:
-		v.stepTitle.SetText(fmt.Sprintf("This matrix run has %s. Select one to open its record.", plural(len(d.CellList), "cell")))
+		v.stepTitle.SetText(fmt.Sprintf("This matrix run has %s. Select one to open its record.", readout.Plural(len(d.CellList), "cell")))
 		// The cells as a grid, by the axes the run recorded.
 		v.heat = newHeatmapView(d, matrix, func(dir string) {
 			if v.onOpenCell != nil {
@@ -188,13 +188,13 @@ func newDetailViewFrom(dir, backLabel string, back func()) (*detailView, error) 
 	// What judges, targets and readers said, on the right.
 	v.verdicts = verdictParts(d)
 	// A cell judged as part of its matrix run has its verdict in the run.
-	if extra := cellVerdictLines(d.Dir); len(d.Verdicts) == 0 && len(extra) > 0 {
+	if extra := readout.CellVerdictLines(d.Dir); len(d.Verdicts) == 0 && len(extra) > 0 {
 		v.verdicts = extra
 	}
 	// A matrix run with no verdict of its own still has its cells': say what
 	// they came to, rather than "not judged" beside a grid of verdicts.
 	if v.heat != nil && len(d.Verdicts) == 0 {
-		if extra := matrixVerdictLines(v.heat.cells); len(extra) > 0 {
+		if extra := readout.MatrixVerdictLines(v.heat.cells); len(extra) > 0 {
 			v.verdicts = extra
 		}
 	}
@@ -277,13 +277,6 @@ func firstOfInterest(steps []browse.Step) int {
 	return 0
 }
 
-func stepStatus(s browse.Step) string {
-	if s.Status == "" {
-		return "no outcome"
-	}
-	return s.Status
-}
-
 // shownOutput is the output tab showing, if one is.
 func (v *detailView) shownOutput() (*widget.TextGrid, *container.Scroll) {
 	switch v.tabs.SelectedIndex() {
@@ -344,7 +337,7 @@ func (v *detailView) selectStep(i widget.ListItemID) {
 		value := ""
 		switch {
 		case f.Value != nil:
-			value = shown(f.Key, *f.Value)
+			value = readout.Shown(f.Key, *f.Value)
 		case f.Error != "":
 			value = "no reading: " + f.Error
 		default:
@@ -359,7 +352,7 @@ func (v *detailView) selectStep(i widget.ListItemID) {
 		// The name and its trend on one line, the value under them across the
 		// whole width, so a long name or value never crowds the other.
 		var trend fyne.CanvasObject = widget.NewLabel("")
-		if tr, ok := v.trends[factKey{s.Label, f.Key}]; ok && !looksSecret(f.Key) {
+		if tr, ok := v.trends[factKey{s.Label, f.Key}]; ok && !readout.LooksSecret(f.Key) {
 			trend = trendView(f.Key, tr)
 		}
 		key.Wrapping = fyne.TextWrapBreak
@@ -392,52 +385,7 @@ func (v *detailView) output(rel, stream string) string {
 	case info.Size() == 0:
 		return "(empty)"
 	}
-	return readTail(path, outputLimit)
-}
-
-// readTail reads the end of a file, from the first whole line inside the last
-// limit bytes, and says when it has left the start out.
-func readTail(path string, limit int64) string {
-	f, err := os.Open(path)
-	if err != nil {
-		return fmt.Sprintf("(could not read: %v)", err)
-	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil {
-		return fmt.Sprintf("(could not read: %v)", err)
-	}
-	size := info.Size()
-	if size <= limit {
-		body, err := io.ReadAll(f)
-		if err != nil {
-			return fmt.Sprintf("(could not read: %v)", err)
-		}
-		return string(body)
-	}
-	if _, err := f.Seek(size-limit, io.SeekStart); err != nil {
-		return fmt.Sprintf("(could not read: %v)", err)
-	}
-	body, err := io.ReadAll(f)
-	if err != nil {
-		return fmt.Sprintf("(could not read: %v)", err)
-	}
-	if nl := strings.IndexByte(string(body), '\n'); nl >= 0 && nl+1 < len(body) {
-		body = body[nl+1:]
-	}
-	return fmt.Sprintf("… showing the last %s of %s. The full file is in the record folder.\n%s",
-		byteSize(int64(len(body))), byteSize(size), body)
-}
-
-func byteSize(n int64) string {
-	switch {
-	case n >= 1<<20:
-		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
-	case n >= 1<<10:
-		return fmt.Sprintf("%.1f KB", float64(n)/(1<<10))
-	default:
-		return fmt.Sprintf("%d bytes", n)
-	}
+	return readout.ReadTail(path, outputLimit)
 }
 
 func stepsHeading(d browse.Detail) string {
@@ -454,7 +402,7 @@ func stepsHeading(d browse.Detail) string {
 }
 
 func metaParts(d browse.Detail) []string {
-	parts := []string{"Scenario " + orDash(d.Scenario)}
+	parts := []string{"Scenario " + readout.OrDash(d.Scenario)}
 	if len(d.Params) > 0 {
 		keys := make([]string, 0, len(d.Params))
 		for k := range d.Params {
@@ -463,7 +411,7 @@ func metaParts(d browse.Detail) []string {
 		sort.Strings(keys)
 		params := make([]string, len(keys))
 		for i, k := range keys {
-			params[i] = k + "=" + shown(k, d.Params[k])
+			params[i] = k + "=" + readout.Shown(k, d.Params[k])
 		}
 		parts = append(parts, "Params "+strings.Join(params, " "))
 	}
@@ -473,24 +421,8 @@ func metaParts(d browse.Detail) []string {
 	if d.Tool.Version != "" {
 		parts = append(parts, "Tool "+d.Tool.Version)
 	}
-	parts = append(parts, "Events "+shortHash(d.EventsHash))
+	parts = append(parts, "Events "+readout.ShortHash(d.EventsHash))
 	return parts
-}
-
-func shortHash(h string) string {
-	const prefix = "sha256:"
-	if !strings.HasPrefix(h, prefix) || len(h) < len(prefix)+12 {
-		return orDash(h)
-	}
-	digest := h[len(prefix):]
-	return prefix + digest[:4] + "…" + digest[len(digest)-4:]
-}
-
-func orDash(s string) string {
-	if s == "" {
-		return "—"
-	}
-	return s
 }
 
 func verdictParts(d browse.Detail) []string {
@@ -499,7 +431,7 @@ func verdictParts(d browse.Detail) []string {
 	}
 	var out []string
 	for _, v := range d.Verdicts {
-		out = append(out, verdictName(v)+" "+v.Verdict+" "+verdictProvenance(v))
+		out = append(out, readout.VerdictName(v)+" "+v.Verdict+" "+verdictProvenance(v))
 	}
 	return out
 }
@@ -527,7 +459,7 @@ func verdictCards(d browse.Detail) fyne.CanvasObject {
 	}
 	box := container.NewVBox()
 	for _, v := range d.Verdicts {
-		name := widget.NewLabelWithStyle(verdictName(v), fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
+		name := widget.NewLabelWithStyle(readout.VerdictName(v), fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
 		when := widget.NewLabel(verdictProvenance(v))
 		when.Importance = widget.LowImportance
 		when.Wrapping = fyne.TextWrapWord
@@ -550,7 +482,7 @@ func targetParts(d browse.Detail) []string {
 		if r, ok := h.Resolved["ref"]; ok {
 			ref = fmt.Sprint(r)
 		}
-		out = append(out, strings.TrimSpace(h.Host+" "+ref)+" · "+fateText(fates[h.Host]))
+		out = append(out, strings.TrimSpace(h.Host+" "+ref)+" · "+readout.FateText(fates[h.Host]))
 	}
 	switch {
 	case len(out) == 0 && len(d.CellList) > 0:

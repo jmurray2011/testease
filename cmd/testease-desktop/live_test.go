@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/test"
 
 	"github.com/jmurray2011/testease/internal/livebrowser"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
@@ -57,7 +58,7 @@ func TestRunningStepsIsTheStepWithNoOutcome(t *testing.T) {
 	out, _ := record.StepPaths(2, "UPGRADE: run the installer")
 	want := writeStepOutput(t, dir, out, "extracting\n")
 
-	steps := runningSteps(dir)
+	steps := readout.RunningSteps(dir)
 	if len(steps) != 1 {
 		t.Fatalf("running steps = %+v, want only step 2", steps)
 	}
@@ -76,7 +77,7 @@ func TestRunningStepsIsNothingOnceTheRunFinished(t *testing.T) {
 		started(1, "one", "2026-11-27T00:00:00Z"),
 		`{"kind":"run-finished","data":{}}`,
 	)
-	if steps := runningSteps(dir); len(steps) != 0 {
+	if steps := readout.RunningSteps(dir); len(steps) != 0 {
 		t.Errorf("running steps = %+v, want none in a finished run", steps)
 	}
 }
@@ -87,12 +88,12 @@ func TestRunningStepsAcrossCellsNewestFirst(t *testing.T) {
 	writeEvents(t, filepath.Join(dir, record.CellsDir, "7.2"), started(1, "install", "2026-11-27T00:00:00Z"))
 	writeEvents(t, filepath.Join(dir, record.CellsDir, "7.3"), started(3, "upgrade", "2026-11-27T00:05:00Z"))
 
-	steps := runningSteps(dir)
+	steps := readout.RunningSteps(dir)
 	if len(steps) != 2 {
 		t.Fatalf("running steps = %+v, want one in each cell", steps)
 	}
-	if steps[0].name() != "7.3 · 3 · upgrade" || steps[1].name() != "7.2 · 1 · install" {
-		t.Errorf("order = %q, %q; want the newest first", steps[0].name(), steps[1].name())
+	if steps[0].Name() != "7.3 · 3 · upgrade" || steps[1].Name() != "7.2 · 1 · install" {
+		t.Errorf("order = %q, %q; want the newest first", steps[0].Name(), steps[1].Name())
 	}
 }
 
@@ -111,7 +112,7 @@ func TestStepFileIsTheLatestAttemptAndNotANeighbour(t *testing.T) {
 		_ = os.Chtimes(second, later, later)
 	}
 
-	if got := stepFile(dir, 4, "copy", ".out"); got != second {
+	if got := readout.StepFile(dir, 4, "copy", ".out"); got != second {
 		t.Errorf("stepFile = %s, want the second attempt %s", got, second)
 	}
 }

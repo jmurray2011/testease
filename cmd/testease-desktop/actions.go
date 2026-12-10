@@ -19,6 +19,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/targetcatalog"
 )
 
@@ -208,7 +209,7 @@ func (s *shell) quit() {
 		return
 	}
 	msg := fmt.Sprintf("%s still running. Quitting stops %s and marks %s as interrupted.",
-		plural(len(running), "job"), map[bool]string{true: "it", false: "them"}[len(running) == 1],
+		readout.Plural(len(running), "job"), map[bool]string{true: "it", false: "them"}[len(running) == 1],
 		map[bool]string{true: "its record", false: "their records"}[len(running) == 1])
 	dialog.ShowConfirm("Stop and quit?", msg, func(ok bool) {
 		if !ok {

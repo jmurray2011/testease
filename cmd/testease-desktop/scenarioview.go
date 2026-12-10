@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/scenario"
 )
 
@@ -149,7 +150,7 @@ func newScenarioView(ctx scenarioContext, back func()) (*scenarioView, error) {
 		default:
 			e.SetPlaceHolder(orText(p.Default, "no default"))
 		}
-		if looksSecret(k) {
+		if readout.LooksSecret(k) {
 			e.Password = true
 		}
 		v.params[k] = e

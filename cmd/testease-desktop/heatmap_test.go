@@ -12,16 +12,17 @@ import (
 
 	"github.com/jmurray2011/testease/internal/browse"
 	"github.com/jmurray2011/testease/internal/judge"
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/record"
 )
 
 // A matrix run reads as a grid: its first axis down the side, the rest
 // across, each cell coloured by what it came to.
 
-func cellAt(h heatmap, row, col string) matrixCell {
+func cellAt(h readout.Heatmap, row, col string) readout.MatrixCell {
 	r, c := slices.Index(h.Rows, row), slices.Index(h.Cols, col)
 	if r < 0 || c < 0 {
-		return matrixCell{}
+		return readout.MatrixCell{}
 	}
 	return h.Cells[r][c]
 }
@@ -32,11 +33,11 @@ func TestAMatrixIsLaidOutByItsAxes(t *testing.T) {
 		"docs":    {"1.0.10", "1.1.0"},
 		"os":      {"rhel9"},
 	}}
-	cells := []matrixCell{
-		{Key: "1.0.10+rhel9+7.2.6", Outcome: outcomePassed, Present: true},
-		{Key: "1.1.0+rhel9+7.3.0", Outcome: outcomeFailed, Present: true},
+	cells := []readout.MatrixCell{
+		{Key: "1.0.10+rhel9+7.2.6", Outcome: readout.Passed, Present: true},
+		{Key: "1.1.0+rhel9+7.3.0", Outcome: readout.Failed, Present: true},
 	}
-	h := buildHeatmap(m, cells)
+	h := readout.BuildHeatmap(m, cells)
 	// Axes are taken in name order, as the runner files them: docs, os,
 	// version. The first goes down the side.
 	if h.RowAxis != "docs" || !slices.Equal(h.ColAxes, []string{"os", "version"}) {
@@ -45,10 +46,10 @@ func TestAMatrixIsLaidOutByItsAxes(t *testing.T) {
 	if !slices.Equal(h.Rows, []string{"1.0.10", "1.1.0"}) || !slices.Equal(h.Cols, []string{"rhel9 · 7.2.6", "rhel9 · 7.3.0"}) {
 		t.Fatalf("rows %q cols %q", h.Rows, h.Cols)
 	}
-	if got := cellAt(h, "1.0.10", "rhel9 · 7.2.6"); got.Outcome != outcomePassed || !got.Present {
+	if got := cellAt(h, "1.0.10", "rhel9 · 7.2.6"); got.Outcome != readout.Passed || !got.Present {
 		t.Errorf("passed cell %+v", got)
 	}
-	if got := cellAt(h, "1.1.0", "rhel9 · 7.3.0"); got.Outcome != outcomeFailed {
+	if got := cellAt(h, "1.1.0", "rhel9 · 7.3.0"); got.Outcome != readout.Failed {
 		t.Errorf("failed cell %+v", got)
 	}
 	if got := cellAt(h, "1.0.10", "rhel9 · 7.3.0"); got.Present {
@@ -58,7 +59,7 @@ func TestAMatrixIsLaidOutByItsAxes(t *testing.T) {
 
 func TestAValueACellKeyCannotHoldIsFiledAsTheRunnerFilesIt(t *testing.T) {
 	m := &record.Matrix{Axes: map[string][]string{"image": {"ubuntu:24.04"}}}
-	h := buildHeatmap(m, []matrixCell{{Key: "ubuntu-24.04", Outcome: outcomePassed, Present: true}})
+	h := readout.BuildHeatmap(m, []readout.MatrixCell{{Key: "ubuntu-24.04", Outcome: readout.Passed, Present: true}})
 	if got := cellAt(h, "ubuntu:24.04", ""); !got.Present {
 		t.Errorf("cell not placed: rows %q cols %q unplaced %+v", h.Rows, h.Cols, h.Unplaced)
 	}
@@ -66,27 +67,27 @@ func TestAValueACellKeyCannotHoldIsFiledAsTheRunnerFilesIt(t *testing.T) {
 
 func TestACellOutsideTheScopeIsListedNotLost(t *testing.T) {
 	m := &record.Matrix{Axes: map[string][]string{"v": {"1"}}}
-	h := buildHeatmap(m, []matrixCell{{Key: "1", Present: true}, {Key: "2", Present: true}})
+	h := readout.BuildHeatmap(m, []readout.MatrixCell{{Key: "1", Present: true}, {Key: "2", Present: true}})
 	if len(h.Unplaced) != 1 || h.Unplaced[0].Key != "2" {
 		t.Errorf("unplaced %+v", h.Unplaced)
 	}
 }
 
 func TestAMatrixWithNoScopeListsItsCellsByKey(t *testing.T) {
-	h := buildHeatmap(nil, []matrixCell{{Key: "a", Present: true}, {Key: "b", Present: true}})
+	h := readout.BuildHeatmap(nil, []readout.MatrixCell{{Key: "a", Present: true}, {Key: "b", Present: true}})
 	if !slices.Equal(h.Rows, []string{"a", "b"}) || len(h.Cols) != 1 {
 		t.Errorf("rows %q cols %q", h.Rows, h.Cols)
 	}
 }
 
 func TestAMatrixIsCountedByOutcome(t *testing.T) {
-	cells := []matrixCell{
-		{Present: true, Outcome: outcomePassed},
-		{Present: true, Outcome: outcomePassed},
-		{Present: true, Outcome: outcomeFailed},
-		{Present: true, Outcome: outcomeBroken},
+	cells := []readout.MatrixCell{
+		{Present: true, Outcome: readout.Passed},
+		{Present: true, Outcome: readout.Passed},
+		{Present: true, Outcome: readout.Failed},
+		{Present: true, Outcome: readout.Broken},
 	}
-	if got, want := tally(cells), "4 cells: 2 passed, 1 failed, 1 measurement broke"; got != want {
+	if got, want := readout.Tally(cells), "4 cells: 2 passed, 1 failed, 1 measurement broke"; got != want {
 		t.Errorf("tally %q, want %q", got, want)
 	}
 }
@@ -133,7 +134,7 @@ func TestAMatrixRecordShowsItsGridAndATappedCellOpens(t *testing.T) {
 	h := v.heat.h
 	pass := cellAt(h, "1.0.10", "7.2.6")
 	fail := cellAt(h, "1.0.10", "7.3.0")
-	if pass.Outcome != outcomePassed || fail.Outcome != outcomeFailed {
+	if pass.Outcome != readout.Passed || fail.Outcome != readout.Failed {
 		t.Errorf("outcomes %v %v", pass.Outcome, fail.Outcome)
 	}
 	if !strings.Contains(v.heat.summary.Text, "1 passed, 1 failed") {
@@ -204,10 +205,10 @@ func TestACellJudgedInItsMatrixRunShowsThatVerdict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cells := matrixCells(d, false)
-	h := buildHeatmap(&record.Matrix{Axes: map[string][]string{"version": {"7.2.6", "7.4.3"}, "docs": {"1.0.10"}}}, cells)
+	cells := readout.MatrixCells(d, false)
+	h := readout.BuildHeatmap(&record.Matrix{Axes: map[string][]string{"version": {"7.2.6", "7.4.3"}, "docs": {"1.0.10"}}}, cells)
 	pass, bad := cellAt(h, "1.0.10", "7.2.6"), cellAt(h, "1.0.10", "7.4.3")
-	if pass.Outcome != outcomePassed || bad.Outcome != outcomeFailed {
+	if pass.Outcome != readout.Passed || bad.Outcome != readout.Failed {
 		t.Errorf("outcomes %v %v", pass.Outcome, bad.Outcome)
 	}
 	if bad.Word != "regressed" || bad.By != "matrix@3" {
@@ -222,8 +223,8 @@ func TestACellVerdictOverOtherCellEventsIsNotShown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range matrixCells(d, false) {
-		if c.Key == "1.0.10+7.4.3" && c.Outcome != outcomeUnjudged {
+	for _, c := range readout.MatrixCells(d, false) {
+		if c.Key == "1.0.10+7.4.3" && c.Outcome != readout.Unjudged {
 			t.Errorf("a verdict over other events counted: %+v", c)
 		}
 	}
@@ -243,11 +244,11 @@ func TestAnOpenedCellSaysWhatItsMatrixRunsJudgeSaid(t *testing.T) {
 }
 
 func TestACellOfAStoppedMatrixRunIsNotCalledRunning(t *testing.T) {
-	m := matrixCell{Present: true, Outcome: outcomeIncomplete}
-	if got := cellWord(m, false); got != "unfinished" {
+	m := readout.MatrixCell{Present: true, Outcome: readout.Incomplete}
+	if got := readout.CellWord(m, false); got != "unfinished" {
 		t.Errorf("word %q", got)
 	}
-	if got := cellWord(m, true); got != "running" {
+	if got := readout.CellWord(m, true); got != "running" {
 		t.Errorf("word while the run is written %q", got)
 	}
 }

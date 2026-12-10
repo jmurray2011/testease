@@ -12,6 +12,7 @@ import (
 
 	"github.com/jmurray2011/testease/internal/browse"
 	"github.com/jmurray2011/testease/internal/campaign"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // The Batches screen's columns.
@@ -72,7 +73,7 @@ func (v *batchesView) reload() {
 		ids[i] = b.ID
 	}
 	fitColumn(v.table, bcolBatch, batchWidths[bcolBatch], ids)
-	v.count.SetText(plural(len(v.all), "batch"))
+	v.count.SetText(readout.Plural(len(v.all), "batch"))
 	v.table.Refresh()
 }
 
@@ -90,7 +91,7 @@ func (v *batchesView) cell(row, col int) (string, pillKind, bool) {
 		if b.Status == browse.Unreadable {
 			return "—", pillNeutral, false
 		}
-		return plural(len(b.Tests), "test"), pillNeutral, false
+		return readout.Plural(len(b.Tests), "test"), pillNeutral, false
 	case bcolJudgment:
 		switch {
 		case b.Judged:
@@ -160,7 +161,7 @@ func newBatchView(runsDir string, b browse.Batch, back func(), openRun func(stri
 }
 
 func batchMeta(b browse.Batch) string {
-	parts := []string{plural(len(b.Tests), "test"), fmt.Sprintf("exit %d", b.ExitCode)}
+	parts := []string{readout.Plural(len(b.Tests), "test"), fmt.Sprintf("exit %d", b.ExitCode)}
 	if b.Judged {
 		parts = append(parts, "judgment "+b.JudgmentStatus)
 	} else {
@@ -212,7 +213,7 @@ func (v *batchView) cell(row, col int) (string, pillKind, bool) {
 		}
 		return t.Status, kind, true
 	case tcolRun:
-		return orDash(t.RunID), pillNeutral, false
+		return readout.OrDash(t.RunID), pillNeutral, false
 	case tcolVerdict:
 		return testVerdict(v.b, t)
 	}
@@ -242,7 +243,7 @@ func testVerdict(b browse.Batch, t browse.BatchTest) (string, pillKind, bool) {
 	case t.JudgeError != "":
 		return t.JudgeStatus + ": " + t.JudgeError, pillBad, false
 	default:
-		return orDash(t.JudgeStatus), pillNeutral, false
+		return readout.OrDash(t.JudgeStatus), pillNeutral, false
 	}
 }
 

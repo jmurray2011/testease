@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/jmurray2011/testease/internal/readout"
 	"github.com/jmurray2011/testease/internal/scenario"
 )
 
@@ -183,7 +184,7 @@ func (v *scenariosView) reload() {
 			}
 		}
 	}
-	v.count.SetText(plural(len(v.all), "scenario"))
+	v.count.SetText(readout.Plural(len(v.all), "scenario"))
 	v.table.Refresh()
 }
 

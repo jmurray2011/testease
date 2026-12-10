@@ -1,4 +1,4 @@
-package main
+package readout
 
 import (
 	"fmt"
@@ -10,27 +10,27 @@ import (
 	"github.com/jmurray2011/testease/internal/record"
 )
 
-// side is one run in a comparison: the record as Runs reads it, and how the
+// Side is one run in a comparison: the record as Runs reads it, and how the
 // run said it started, which pins the scenario's files and the environment.
-type side struct {
-	d       browse.Detail
-	started record.RunStarted
+type Side struct {
+	D       browse.Detail
+	Started record.RunStarted
 }
 
-// loadSide reads one record for a comparison.
-func loadSide(dir string) (side, error) {
+// LoadSide reads one record for a comparison.
+func LoadSide(dir string) (Side, error) {
 	d, err := browse.Open(dir)
 	if err != nil {
-		return side{}, err
+		return Side{}, err
 	}
-	s := side{d: d}
+	s := Side{D: d}
 	if rec, err := record.Read(dir); err == nil {
 		for _, e := range rec.Latest().Events {
 			if e.Kind != record.KindRunStarted {
 				continue
 			}
 			if started, err := record.Decode[record.RunStarted](e); err == nil {
-				s.started = started
+				s.Started = started
 			}
 			break
 		}
@@ -41,27 +41,27 @@ func loadSide(dir string) (side, error) {
 // The sections of a comparison. What went in comes first, then what came
 // out: a difference in the first is a likely reason for one in the second.
 const (
-	secSetup    = "Setup"
-	secScenario = "Scenario files"
-	secParams   = "Params"
-	secEnv      = "Environment"
-	secTargets  = "Targets"
-	secSteps    = "Steps"
-	secTimes    = "Step times"
-	secFacts    = "Facts"
-	secOutcome  = "Outcome"
+	SecSetup    = "Setup"
+	SecScenario = "Scenario files"
+	SecParams   = "Params"
+	SecEnv      = "Environment"
+	SecTargets  = "Targets"
+	SecSteps    = "Steps"
+	SecTimes    = "Step times"
+	SecFacts    = "Facts"
+	SecOutcome  = "Outcome"
 )
 
 var (
-	wentIn       = []string{secSetup, secScenario, secParams, secEnv, secTargets}
-	cameOut      = []string{secSteps, secTimes, secFacts, secOutcome}
-	diffSections = append(append([]string(nil), wentIn...), cameOut...)
+	wentIn       = []string{SecSetup, SecScenario, SecParams, SecEnv, SecTargets}
+	cameOut      = []string{SecSteps, SecTimes, SecFacts, SecOutcome}
+	DiffSections = append(append([]string(nil), wentIn...), cameOut...)
 )
 
-// diffRow is one thing compared across the runs: one value per run, ""
+// DiffRow is one thing compared across the runs: one value per run, ""
 // where a run has none. Differs is decided on what was recorded, so two
 // secrets that differ still differ though neither is shown.
-type diffRow struct {
+type DiffRow struct {
 	Section string
 	Name    string
 	Values  []string
@@ -69,15 +69,15 @@ type diffRow struct {
 	// Changed says, run by run, whether what was recorded differs from the
 	// first run's: a hidden secret looks the same either way.
 	Changed []bool
-	// heading marks a section's title row on screen.
-	heading bool
+	// Heading marks a section's title row on screen.
+	Heading bool
 }
 
-// diffRuns lines the runs up, section by section.
-func diffRuns(sides []side) []diffRow {
-	var rows []diffRow
+// DiffRuns lines the runs up, section by section.
+func DiffRuns(sides []Side) []DiffRow {
+	var rows []DiffRow
 	add := func(section, name string, raw []string, show func(string) string) {
-		r := diffRow{Section: section, Name: name, Values: make([]string, len(raw)), Changed: make([]bool, len(raw))}
+		r := DiffRow{Section: section, Name: name, Values: make([]string, len(raw)), Changed: make([]bool, len(raw))}
 		for i, v := range raw {
 			if v != "" {
 				r.Values[i] = show(v)
@@ -89,7 +89,7 @@ func diffRuns(sides []side) []diffRow {
 		rows = append(rows, r)
 	}
 	plain := func(v string) string { return v }
-	each := func(f func(side) string) []string {
+	each := func(f func(Side) string) []string {
 		out := make([]string, len(sides))
 		for i, s := range sides {
 			out[i] = f(s)
@@ -97,7 +97,7 @@ func diffRuns(sides []side) []diffRow {
 		return out
 	}
 	// keyed adds a row for every key any run has, in name order.
-	keyed := func(section string, maps func(side) map[string]string, show func(key string) func(string) string) {
+	keyed := func(section string, maps func(Side) map[string]string, show func(key string) func(string) string) {
 		all := make([]map[string]string, len(sides))
 		var keys []string
 		for i, s := range sides {
@@ -117,41 +117,41 @@ func diffRuns(sides []side) []diffRow {
 			add(section, k, raw, show(k))
 		}
 	}
-	masked := func(key string) func(string) string { return func(v string) string { return shown(key, v) } }
-	hashed := func(string) func(string) string { return shortHash }
+	masked := func(key string) func(string) string { return func(v string) string { return Shown(key, v) } }
+	hashed := func(string) func(string) string { return ShortHash }
 
-	add(secSetup, "Tool", each(func(s side) string { return toolText(s.d.Tool) }), plain)
-	add(secSetup, "Scenario", each(func(s side) string { return s.d.Scenario }), plain)
-	add(secSetup, "Scenario hash", each(func(s side) string { return s.started.Scenario.Hash }), shortHash)
-	add(secSetup, "Driver", each(func(s side) string { return s.started.Driver }), plain)
-	add(secSetup, "Runner", each(func(s side) string { return runnerText(s.d.Runner) }), plain)
-	add(secSetup, "Judge", each(func(s side) string {
-		if j := s.started.Judge; j != nil {
+	add(SecSetup, "Tool", each(func(s Side) string { return toolText(s.D.Tool) }), plain)
+	add(SecSetup, "Scenario", each(func(s Side) string { return s.D.Scenario }), plain)
+	add(SecSetup, "Scenario hash", each(func(s Side) string { return s.Started.Scenario.Hash }), ShortHash)
+	add(SecSetup, "Driver", each(func(s Side) string { return s.Started.Driver }), plain)
+	add(SecSetup, "Runner", each(func(s Side) string { return runnerText(s.D.Runner) }), plain)
+	add(SecSetup, "Judge", each(func(s Side) string {
+		if j := s.Started.Judge; j != nil {
 			return j.Name + "@" + j.Version
 		}
 		return ""
 	}), plain)
-	keyed(secScenario, func(s side) map[string]string {
+	keyed(SecScenario, func(s Side) map[string]string {
 		files := map[string]string{}
-		for k, v := range s.started.Scenario.Files {
+		for k, v := range s.Started.Scenario.Files {
 			files[k] = v
 		}
-		for k, v := range s.started.Scenario.Probes {
+		for k, v := range s.Started.Scenario.Probes {
 			files["probe "+k] = v
 		}
 		return files
 	}, hashed)
-	keyed(secParams, func(s side) map[string]string { return s.d.Params }, masked)
-	keyed(secEnv, func(s side) map[string]string { return s.started.EnvFingerprint }, masked)
-	keyed(secTargets, func(s side) map[string]string {
+	keyed(SecParams, func(s Side) map[string]string { return s.D.Params }, masked)
+	keyed(SecEnv, func(s Side) map[string]string { return s.Started.EnvFingerprint }, masked)
+	keyed(SecTargets, func(s Side) map[string]string {
 		facts := map[string]string{}
-		for _, h := range s.d.Hosts {
+		for _, h := range s.D.Hosts {
 			for k, v := range h.Facts {
 				facts[h.Host+" · "+k] = v
 			}
 		}
-		for _, t := range s.d.Targets {
-			facts[t.Host+" · fate"] = fateText(t.Fate)
+		for _, t := range s.D.Targets {
+			facts[t.Host+" · fate"] = FateText(t.Fate)
 		}
 		return facts
 	}, func(key string) func(string) string {
@@ -164,7 +164,7 @@ func diffRuns(sides []side) []diffRow {
 	for _, name := range names {
 		steps := make([]*browse.Step, len(sides))
 		for i, s := range sides {
-			steps[i] = stepNamed(s.d.StepList, name)
+			steps[i] = stepNamed(s.D.StepList, name)
 		}
 		raw := make([]string, len(sides))
 		for i, st := range steps {
@@ -172,14 +172,14 @@ func diffRuns(sides []side) []diffRow {
 				raw[i] = stepResult(*st)
 			}
 		}
-		add(secSteps, name, raw, plain)
+		add(SecSteps, name, raw, plain)
 	}
 	for _, name := range names {
-		r := diffRow{Section: secTimes, Name: name, Values: make([]string, len(sides))}
+		r := DiffRow{Section: SecTimes, Name: name, Values: make([]string, len(sides))}
 		var times []float64
 		for i, s := range sides {
-			if st := stepNamed(s.d.StepList, name); st != nil && st.Status != "" {
-				r.Values[i] = seconds(st.DurationS)
+			if st := stepNamed(s.D.StepList, name); st != nil && st.Status != "" {
+				r.Values[i] = Seconds(st.DurationS)
 				times = append(times, st.DurationS)
 			}
 		}
@@ -195,7 +195,7 @@ func diffRuns(sides []side) []diffRow {
 		var keys []string
 		for i, s := range sides {
 			facts[i] = map[string]string{}
-			if st := stepNamed(s.d.StepList, name); st != nil {
+			if st := stepNamed(s.D.StepList, name); st != nil {
 				for _, f := range st.Facts {
 					facts[i][f.Key] = factText(f)
 					if !slices.Contains(keys, f.Key) {
@@ -209,24 +209,23 @@ func diffRuns(sides []side) []diffRow {
 			for i := range sides {
 				raw[i] = facts[i][k]
 			}
-			add(secFacts, name+" · "+k, raw, masked(k))
+			add(SecFacts, name+" · "+k, raw, masked(k))
 		}
 	}
 
-	add(secOutcome, "Status", each(func(s side) string { return s.d.Status }), plain)
-	add(secOutcome, "Verdict", each(func(s side) string {
-		text, _ := verdictSummary(s.d.Verdicts)
-		return text
+	add(SecOutcome, "Status", each(func(s Side) string { return s.D.Status }), plain)
+	add(SecOutcome, "Verdict", each(func(s Side) string {
+		return VerdictText(s.D.Verdicts)
 	}), plain)
 	return rows
 }
 
 // stepNames is every step across the runs, in the order they ran, a label
 // used more than once numbered by its turn.
-func stepNames(sides []side) []string {
+func stepNames(sides []Side) []string {
 	var names []string
 	for _, s := range sides {
-		for _, n := range turnNames(s.d.StepList) {
+		for _, n := range turnNames(s.D.StepList) {
 			if !slices.Contains(names, n) {
 				names = append(names, n)
 			}
@@ -258,7 +257,7 @@ func stepNamed(steps []browse.Step, name string) *browse.Step {
 }
 
 func stepResult(s browse.Step) string {
-	text := stepStatus(s)
+	text := StepStatus(s)
 	if s.RC != nil {
 		text += fmt.Sprintf(" · rc %d", *s.RC)
 	}
@@ -288,7 +287,7 @@ func toolText(t record.ToolRef) string {
 	if t.Commit == "" {
 		return t.Version
 	}
-	return t.Version + " (" + shorten(t.Commit, 8) + ")"
+	return t.Version + " (" + Shorten(t.Commit, 8) + ")"
 }
 
 func runnerText(h record.HostRef) string {
@@ -300,27 +299,27 @@ func runnerText(h record.HostRef) string {
 
 // What each section's rows are called, one and many.
 var rowNouns = map[string][2]string{
-	secScenario: {"scenario file", "scenario files"},
-	secParams:   {"param", "params"},
-	secEnv:      {"environment value", "environment values"},
-	secTargets:  {"target detail", "target details"},
-	secSteps:    {"step result", "step results"},
-	secTimes:    {"step time", "step times"},
-	secFacts:    {"fact", "facts"},
+	SecScenario: {"scenario file", "scenario files"},
+	SecParams:   {"param", "params"},
+	SecEnv:      {"environment value", "environment values"},
+	SecTargets:  {"target detail", "target details"},
+	SecSteps:    {"step result", "step results"},
+	SecTimes:    {"step time", "step times"},
+	SecFacts:    {"fact", "facts"},
 }
 
 // explainNames is how many differences a sentence names before it counts
 // the rest.
 const explainNames = 3
 
-// explain says what differs, in words: first what went in, then what came
+// Explain says what differs, in words: first what went in, then what came
 // out. A row of Setup or Outcome gets a sentence of its own with its values;
 // the other sections are counted and their first few named.
-func explain(rows []diffRow, runs int) (in, out []string) {
+func Explain(rows []DiffRow, runs int) (in, out []string) {
 	say := func(secs []string) []string {
 		var lines []string
 		for _, sec := range secs {
-			var differ []diffRow
+			var differ []DiffRow
 			for _, r := range rows {
 				if r.Section == sec && r.Differs {
 					differ = append(differ, r)
@@ -364,10 +363,10 @@ func explain(rows []diffRow, runs int) (in, out []string) {
 
 // valuesLine is one row's values in a sentence: before and after for two
 // runs, each value once for more.
-func valuesLine(r diffRow, runs int) string {
+func valuesLine(r DiffRow, runs int) string {
 	vals := make([]string, len(r.Values))
 	for i, v := range r.Values {
-		vals[i] = orDash(v)
+		vals[i] = OrDash(v)
 	}
 	if runs == 2 {
 		return r.Name + ": " + vals[0] + ", then " + vals[1]

@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2/test"
 
 	"github.com/jmurray2011/testease/internal/browse"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // Runs narrows by scenario, outcome and age as well as by text, and keeps
@@ -30,14 +31,14 @@ func TestAFilterMatchesOnEveryPartSet(t *testing.T) {
 		{"scenario", runFilter{Scenario: "web"}, pass, true},
 		{"other scenario", runFilter{Scenario: "web"}, old, false},
 		{"scenario is exact", runFilter{Scenario: "we"}, pass, false},
-		{"outcome", runFilter{Outcome: outcomeFailed.String()}, fail, true},
-		{"other outcome", runFilter{Outcome: outcomeFailed.String()}, pass, false},
+		{"outcome", runFilter{Outcome: readout.Failed.String()}, fail, true},
+		{"other outcome", runFilter{Outcome: readout.Failed.String()}, pass, false},
 		{"today", runFilter{Since: sinceToday}, pass, true},
 		{"not today", runFilter{Since: sinceToday}, fail, false},
 		{"week", runFilter{Since: sinceWeek}, fail, true},
 		{"month", runFilter{Since: sinceMonth}, old, false},
 		{"text", runFilter{Text: "1120"}, fail, true},
-		{"all of them", runFilter{Scenario: "web", Outcome: outcomePassed.String(), Since: sinceToday, Text: "web"}, pass, true},
+		{"all of them", runFilter{Scenario: "web", Outcome: readout.Passed.String(), Since: sinceToday, Text: "web"}, pass, true},
 	}
 	for _, c := range cases {
 		if got := c.f.matches(c.r, same, now); got != c.want {
@@ -53,13 +54,13 @@ func TestRunsKeepsTheChosenFiltersForNextTime(t *testing.T) {
 
 	v := newRunsView(runs, func(string) {})
 	v.scenario.SetSelected("install-check")
-	v.outcome.SetSelected(outcomeBroken.String())
+	v.outcome.SetSelected(readout.Broken.String())
 	if got := shownRunIDs(v); len(got) != 1 {
 		t.Errorf("shown %v", got)
 	}
 
 	again := newRunsView(runs, func(string) {})
-	if again.scenario.Selected != "install-check" || again.outcome.Selected != outcomeBroken.String() {
+	if again.scenario.Selected != "install-check" || again.outcome.Selected != readout.Broken.String() {
 		t.Errorf("a new screen starts with %q, %q", again.scenario.Selected, again.outcome.Selected)
 	}
 	again.clear()

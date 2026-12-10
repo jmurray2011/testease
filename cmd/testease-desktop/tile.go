@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/jmurray2011/testease/internal/readout"
 )
 
 // tileLook is how an outcome tile is drawn: a strong fill for a conclusion, a soft
@@ -26,11 +27,11 @@ const (
 func (l tileLook) colors() (fill, text color.Color) {
 	switch l {
 	case lookPassed:
-		return outcomeColor(outcomePassed), theme.Color(theme.ColorNameBackground)
+		return outcomeColor(readout.Passed), theme.Color(theme.ColorNameBackground)
 	case lookFailed:
-		return outcomeColor(outcomeFailed), theme.Color(theme.ColorNameBackground)
+		return outcomeColor(readout.Failed), theme.Color(theme.ColorNameBackground)
 	case lookBroken:
-		return outcomeColor(outcomeBroken), theme.Color(theme.ColorNameBackground)
+		return outcomeColor(readout.Broken), theme.Color(theme.ColorNameBackground)
 	case lookActive:
 		return theme.Color(colorPillActive), theme.Color(colorPillActiveText)
 	case lookNeutral:
@@ -41,13 +42,13 @@ func (l tileLook) colors() (fill, text color.Color) {
 }
 
 // lookOf is the look of a run's outcome.
-func lookOf(o outcome) tileLook {
+func lookOf(o readout.Outcome) tileLook {
 	switch o {
-	case outcomePassed:
+	case readout.Passed:
 		return lookPassed
-	case outcomeFailed:
+	case readout.Failed:
 		return lookFailed
-	case outcomeBroken:
+	case readout.Broken:
 		return lookBroken
 	default:
 		return lookNeutral

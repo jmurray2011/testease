@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -51,7 +52,8 @@ func TestANewScenarioLoadsAsARunWouldLoadIt(t *testing.T) {
 	if _, ok := files["probes/check.sh"]; !ok || len(files) != 2 {
 		t.Errorf("files = %v", files)
 	}
-	if info, err := os.Stat(filepath.Join(s.ScenarioRoot, "disk-check", "probes", "check.sh")); err != nil || info.Mode().Perm()&0o100 == 0 {
+	// Windows has no executable bit to look at.
+	if info, err := os.Stat(filepath.Join(s.ScenarioRoot, "disk-check", "probes", "check.sh")); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm()&0o100 == 0) {
 		t.Errorf("probe is not executable: %v %v", info, err)
 	}
 	if code, _ := saveFile(t, s, saveRequest{Name: "disk-check", Create: true}); code != http.StatusConflict {
@@ -115,7 +117,7 @@ func TestASaveKeepsWhatItReplacedAndRefusesAStaleBase(t *testing.T) {
 	if code, body := saveFile(t, s, saveRequest{Name: "disk-check", Path: "probes/extra.sh", Content: "#!/bin/bash\n"}); code != http.StatusCreated {
 		t.Errorf("new probe: %d %s", code, body)
 	}
-	for _, p := range []string{"../escape.sh", "/etc/passwd", "probes/../../x", ".hidden", "probes/.x", ""} {
+	for _, p := range []string{"../escape.sh", "/etc/passwd", "probes/../../x", ".hidden", "probes/.x", "", "C:/x", "c:x", "//server/share/x"} {
 		if code, _ := saveFile(t, s, saveRequest{Name: "disk-check", Path: p, Content: "x"}); code != http.StatusBadRequest {
 			t.Errorf("path %q: %d", p, code)
 		}

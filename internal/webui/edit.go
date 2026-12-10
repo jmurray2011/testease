@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -81,8 +82,10 @@ func (s *Server) scenarioDir(name string) (string, error) {
 // cleanPath is a file inside a scenario, as a slash path with no way out.
 func cleanPath(p string) (string, error) {
 	p = strings.TrimSpace(strings.ReplaceAll(p, `\`, "/"))
-	clean := filepath.ToSlash(filepath.Clean("/" + p))[1:]
-	if clean == "" || clean != p || strings.HasPrefix(clean, ".") || strings.Contains(clean, "/.") {
+	// path, not filepath: the path is a slash path on every platform, and
+	// Windows would read //etc as a share.
+	clean := path.Clean("/" + p)[1:]
+	if clean == "" || clean != p || strings.HasPrefix(clean, ".") || strings.Contains(clean, "/.") || strings.Contains(clean, ":") {
 		return "", fmt.Errorf("%q is not a file path inside the scenario", p)
 	}
 	return clean, nil

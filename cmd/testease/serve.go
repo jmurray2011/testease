@@ -14,6 +14,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/jmurray2011/testease/internal/webauth"
 	"github.com/jmurray2011/testease/internal/webui"
 )
 
@@ -27,19 +28,31 @@ func serveCmd() *cobra.Command {
 		Short: "browse records and start runs from a web browser",
 		Long: "Serve the web interface: the records under the runs directory, read in a\n" +
 			"browser, and scenarios started from it with this testease binary.\n\n" +
-			"It listens on this machine only. There is no login, and a page served here\n" +
-			"starts runs with your credentials, so --addr must be a loopback address.",
+			"Without --auth it has no sign-in, and a page served here starts runs with\n" +
+			"your credentials, so --addr must be a loopback address.\n\n" +
+			"With --auth it is a shared server: people sign in through the team's OpenID\n" +
+			"Connect provider, users and sessions are kept in PostgreSQL, and only the\n" +
+			"operators the auth file names may judge records or start runs. Serve it over\n" +
+			"HTTPS, with --tls-cert and --tls-key or behind a proxy that terminates TLS.",
 		Args: cobra.NoArgs,
 		RunE: doServe,
 	}
-	cmd.Flags().String("addr", envOr("TESTEASE_SERVE_ADDR", "127.0.0.1:7357"), "loopback address to listen on")
+	cmd.Flags().String("addr", envOr("TESTEASE_SERVE_ADDR", "127.0.0.1:7357"), "address to listen on; loopback only without --auth")
+	cmd.Flags().String("auth", envOr("TESTEASE_SERVE_AUTH", ""), "auth file: sign-in through OIDC, users in PostgreSQL, operators named")
+	cmd.Flags().String("tls-cert", "", "TLS certificate file, to serve HTTPS itself")
+	cmd.Flags().String("tls-key", "", "TLS key file, with --tls-cert")
 	return cmd
 }
 
 func doServe(cmd *cobra.Command, _ []string) error {
 	addr := flagString(cmd, "addr")
-	if err := webui.LoopbackAddr(addr); err != nil {
+	authFile := flagString(cmd, "auth")
+	if err := webui.CheckAddr(addr, authFile != ""); err != nil {
 		return err
+	}
+	cert, key := flagString(cmd, "tls-cert"), flagString(cmd, "tls-key")
+	if (cert == "") != (key == "") {
+		return errors.New("--tls-cert and --tls-key go together")
 	}
 	runsDir, err := filepath.Abs(flagString(cmd, "runs-dir"))
 	if err != nil {
@@ -59,13 +72,36 @@ func doServe(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("find this testease binary: %w", err)
 	}
 	s := &webui.Server{RunsDir: runsDir, ScenarioRoot: root, Testease: self, Version: toolRef().Version}
+	if authFile != "" {
+		cfg, err := webauth.LoadConfig(authFile)
+		if err != nil {
+			return err
+		}
+		log, err := logger(cmd)
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(cmd.Context(), 30*time.Second)
+		auth, err := webauth.Open(ctx, cfg, log)
+		cancel()
+		if err != nil {
+			return err
+		}
+		defer auth.Close()
+		s.SignIn = &webui.SignIn{Handler: auth.Handler, Path: auth.SignInPath, Email: auth.Email}
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "sign-in through %s; register this redirect URL with it: %s\n", cfg.OIDC.Issuer, cfg.CallbackURL())
+	}
 
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", addr, err)
 	}
 	srv := &http.Server{Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
-	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "testease web interface on http://%s\nruns directory %s\n", ln.Addr(), runsDir)
+	scheme := "http"
+	if cert != "" {
+		scheme = "https"
+	}
+	_, _ = fmt.Fprintf(cmd.OutOrStdout(), "testease web interface on %s://%s\nruns directory %s\n", scheme, ln.Addr(), runsDir)
 	if root == "" {
 		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "no scenario root: records can be read and judged, but runs cannot be started (set --scenario-root)")
 	}
@@ -84,7 +120,11 @@ func doServe(cmd *cobra.Command, _ []string) error {
 		s.StopJobs(shutdown)
 		_ = srv.Shutdown(shutdown)
 	}()
-	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	serve := func() error { return srv.Serve(ln) }
+	if cert != "" {
+		serve = func() error { return srv.ServeTLS(ln, cert, key) }
+	}
+	if err := serve(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return nil

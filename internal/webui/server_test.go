@@ -197,12 +197,15 @@ func TestOnlyItsOwnPagesAreAnswered(t *testing.T) {
 
 func TestTheServerListensOnlyOnThisMachine(t *testing.T) {
 	for _, addr := range []string{"0.0.0.0:7357", ":7357", "192.0.2.4:80", "example.com:80"} {
-		if LoopbackAddr(addr) == nil {
-			t.Errorf("%s allowed", addr)
+		if CheckAddr(addr, false) == nil {
+			t.Errorf("%s allowed without sign-in", addr)
+		}
+		if err := CheckAddr(addr, true); err != nil {
+			t.Errorf("%s refused with sign-in: %v", addr, err)
 		}
 	}
 	for _, addr := range []string{"127.0.0.1:7357", "localhost:0", "[::1]:7357"} {
-		if err := LoopbackAddr(addr); err != nil {
+		if err := CheckAddr(addr, false); err != nil {
 			t.Errorf("%s: %v", addr, err)
 		}
 	}

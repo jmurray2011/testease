@@ -161,11 +161,18 @@ more runs compared, and a running step's output and browser frames live. From
 it you can judge a record and check or run a scenario from a form built from
 its params. Runs it starts call this `testease`, the same as the desktop app.
 
-It listens on `127.0.0.1` only and has no login: a page served there starts
+Without sign-in it listens on `127.0.0.1` only: a page served there starts
 runs with your credentials, so `--addr` refuses any address that is not
 loopback, and the server refuses requests whose Host is not a loopback name or
 that change something without its own pages' header. Stopping the server with
 Ctrl+C stops the runs it started cleanly first; a second Ctrl+C exits at once.
+
+For a team, `--auth auth.yaml` turns on sign-in through your identity provider
+(OpenID Connect, by [authkit](https://github.com/jmurray2011/authkit)) and lets
+`--addr` listen beyond loopback. Users, role bindings and sessions are kept in
+Postgres; the tables are created at startup. Everyone in the org's email
+domains who signs in may read; only the people named under `operators` may
+judge and start runs. See "A shared web interface" in `docs/operations.md`.
 
 Some tests need real infrastructure and are skipped without it: a Docker daemon
 for the provider tests, and `TESTEASE_TEST_WINDOWS_CONTEXT` for the Windows

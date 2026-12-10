@@ -5,6 +5,9 @@
 
 const main = document.getElementById("main");
 let timer = null; // the current page's refresh, stopped when the page changes
+// me is who is signed in and what they may do. Without sign-in, the person
+// at this machine may do everything.
+let me = { sign_in: false, signed_in: true, can_judge: true, can_start: true };
 
 // h builds an element. attrs sets properties, except on* (listeners) and
 // class/for/data-* (attributes). Children may be strings, nodes or arrays.
@@ -33,6 +36,7 @@ async function api(path, opts) {
   const res = await fetch(path, opts);
   const type = res.headers.get("Content-Type") || "";
   const body = type.includes("json") ? await res.json() : await res.text();
+  if (res.status === 401 && me.sign_in) { showSignIn(); throw new Error("Sign in to continue."); }
   if (!res.ok) throw new Error((body && body.error) || body || res.statusText);
   return body;
 }
@@ -98,6 +102,9 @@ function route() {
 window.addEventListener("hashchange", route);
 
 async function boot() {
+  try { me = await api("/api/me"); } catch (e) { showError(e); return; }
+  if (me.sign_in && !me.signed_in) { showSignIn(); return; }
+  if (me.sign_in) showAccount();
   try {
     const info = await api("/api/info");
     document.getElementById("runs-dir").textContent = info.runs_dir;
@@ -105,6 +112,32 @@ async function boot() {
   route();
   countRunning();
   setInterval(countRunning, 5000);
+}
+
+// showSignIn replaces everything with the sign-in button: nothing here is
+// readable without signing in.
+function showSignIn() {
+  clearInterval(timer);
+  document.getElementById("side").hidden = true;
+  fill(main, h("div", { class: "signin" },
+    h("img", { src: "icon.svg", alt: "" }),
+    h("h1", {}, "testease"),
+    h("p", { class: "muted" }, "Sign in with your work account to see runs and records."),
+    h("a", { class: "button primary", href: me.sign_in_path + "?next=" + encodeURIComponent("/") }, "Sign in")));
+}
+
+function showAccount() {
+  const where = document.querySelector("#side .where");
+  where.prepend(h("div", { class: "account" },
+    h("div", { class: "label" }, me.can_start ? "Operator" : "Viewer"),
+    h("div", { class: "email" }, me.email),
+    h("button", {
+      class: "link", onclick: async () => {
+        const res = await fetch("/auth/logout", { method: "POST", headers: { "X-Testease": "1" } });
+        const body = res.status === 200 ? await res.json().catch(() => ({})) : {};
+        location.href = body.logout_url || "/";
+      },
+    }, "Sign out")));
 }
 
 async function countRunning() {
@@ -186,7 +219,7 @@ async function pageRun(params) {
   let chosen = Math.max(0, d.steps.findIndex((s) => s.tone === "bad"));
   let tab = "stdout";
 
-  const judge = h("button", {
+  const judge = !me.can_judge ? null : h("button", {
     onclick: async () => {
       judge.disabled = true;
       try { const j = await post("/api/jobs", { kind: "judge", path }); location.hash = "#/job?" + qs({ id: j.id }); } catch (e) { showError(e); }
@@ -424,7 +457,8 @@ async function pageScenario(params) {
     s.question ? h("p", { style: "white-space:pre-wrap;max-width:780px" }, s.question.trim()) : null,
     s.problem ? h("div", { class: "error" }, s.problem) : null,
     status, form,
-    h("div", { class: "actions" }, h("button", { onclick: () => start("doctor") }, "Check with doctor"), h("button", { class: "primary", onclick: () => start("run") }, "Run")),
+    me.can_start ? h("div", { class: "actions" }, h("button", { onclick: () => start("doctor") }, "Check with doctor"), h("button", { class: "primary", onclick: () => start("run") }, "Run")) :
+      h("div", { class: "message" }, "Only operators can start runs here. Ask to be named an operator in the server's auth file."),
     h("footer", { class: "note" }, "A run started here is the same command you would type, so its record is no different from one started at a terminal."),
   );
 }
@@ -437,9 +471,9 @@ async function pageJobs() {
     show(
       bar(h("h1", {}, "Activity"), h("span", { class: "muted" }, `${jobs.filter((j) => !j.done).length} running`)),
       jobs.length ? h("table", { class: "list" },
-        h("thead", {}, h("tr", {}, ["What", "Started", "State", "Record"].map((t) => h("th", {}, t)))),
+        h("thead", {}, h("tr", {}, ["What", "Started", me.sign_in ? "By" : null, "State", "Record"].filter(Boolean).map((t) => h("th", {}, t)))),
         h("tbody", {}, jobs.map((j) => h("tr", { class: "link", onclick: () => { location.hash = "#/job?" + qs({ id: j.id }); } },
-          h("td", {}, j.title), h("td", {}, new Date(j.started).toLocaleTimeString()), h("td", {}, jobPill(j)),
+          h("td", {}, j.title), h("td", {}, new Date(j.started).toLocaleTimeString()), me.sign_in ? h("td", {}, j.by || "—") : null, h("td", {}, jobPill(j)),
           h("td", { class: "id" }, j.record || "—"))))) : h("div", { class: "message" }, "Nothing started from here yet. Runs, doctors and judges started from these pages are listed while the server runs."),
     );
   };
@@ -461,8 +495,9 @@ async function pageJob(params) {
       bar(h("span", {}, h("a", { href: "#/jobs" }, "← Activity"), " / ", h("b", {}, j.title)), jobPill(j),
         j.record ? h("a", { class: "button" + (j.done ? " primary" : ""), href: recordLink(j.record) }, "Open the record") : null,
         j.record && !j.done && j.kind === "run" ? h("a", { class: "button primary", href: "#/live?" + qs({ path: j.record }) }, "Watch live") : null,
-        !j.done ? h("button", { onclick: async () => { await post(`/api/jobs/${encodeURIComponent(id)}/stop`); draw(); }, disabled: j.stopping }, "Stop") : null),
+        !j.done && (j.kind === "judge" ? me.can_judge : me.can_start) ? h("button", { onclick: async () => { await post(`/api/jobs/${encodeURIComponent(id)}/stop`); draw(); }, disabled: j.stopping }, "Stop") : null),
       h("div", { class: "sub mono" }, j.command),
+      j.by ? h("div", { class: "sub" }, "Started by " + j.by) : null,
       j.steps.length ? h("table", { class: "list", style: "margin-bottom:12px" },
         h("thead", {}, h("tr", {}, ["Step", "Status", "rc", "Time"].map((t) => h("th", {}, t)))),
         h("tbody", {}, j.steps.map((s) => h("tr", {},

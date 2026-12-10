@@ -8,11 +8,12 @@
 // same command a person would type, so its record is no different from one
 // started at a terminal.
 //
-// It listens on a loopback address and has no login. A page served here can
-// start runs with the credentials of whoever started the server, so it
-// refuses requests that did not come from its own pages: a Host it does not
-// answer to, or a change asked for without the header only its own script
-// sends.
+// A page served here can start runs with the credentials of whoever started
+// the server. Without sign-in it has no login, so it listens on a loopback
+// address only and answers only to a loopback Host. With sign-in it can be
+// shared: everyone signs in through the team's identity provider, and what
+// each person may do comes from their role. Either way a change is refused
+// unless it carries the header only its own script sends.
 package webui
 
 import (
@@ -41,6 +42,9 @@ type Server struct {
 	Testease string
 	// Version is shown on the Settings page.
 	Version string
+	// SignIn, when set, makes this a shared server: every API request needs
+	// a signed-in person with the permission for it.
+	SignIn *SignIn
 
 	jobs *jobs
 }
@@ -56,6 +60,12 @@ func (s *Server) Handler() http.Handler {
 		s.jobs = newJobs()
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/me", s.whoami)
+	if s.SignIn != nil {
+		auth := http.StripPrefix("/auth", s.SignIn.Handler)
+		mux.Handle("GET /auth/", auth)
+		mux.Handle("POST /auth/", auth)
+	}
 	mux.HandleFunc("GET /api/info", s.info)
 	mux.HandleFunc("GET /api/runs", s.runs)
 	mux.HandleFunc("GET /api/run", s.run)
@@ -73,19 +83,21 @@ func (s *Server) Handler() http.Handler {
 
 	pages, _ := fs.Sub(static, "static")
 	mux.Handle("GET /", http.FileServerFS(pages))
-	return guard(mux)
+	return s.guard(s.authorize(mux))
 }
 
 // guard turns away a request this server's own pages would not have made.
-func guard(next http.Handler) http.Handler {
+func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !loopbackHost(r.Host) {
+		if s.SignIn == nil && !loopbackHost(r.Host) {
 			// A name that resolves here but is not loopback is how another
 			// site's page would reach this server through DNS rebinding.
 			http.Error(w, "this server answers only on localhost", http.StatusForbidden)
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		// The sign-in routes check their own origin, and an identity
+		// provider posts its answer from its own.
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !strings.HasPrefix(r.URL.Path, "/auth/") {
 			if r.Header.Get(changeHeader) == "" {
 				http.Error(w, "missing "+changeHeader+" header", http.StatusForbidden)
 				return
@@ -122,15 +134,15 @@ func sameOrigin(origin, host string) bool {
 	return origin == "http://"+host || origin == "https://"+host
 }
 
-// LoopbackAddr refuses an address that is not on loopback. The interface has
-// no login, so it is not offered to the network.
-func LoopbackAddr(addr string) error {
+// CheckAddr refuses an address that is not on loopback unless people sign
+// in: without sign-in the interface is not offered to the network.
+func CheckAddr(addr string, signIn bool) error {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
 		return fmt.Errorf("--addr %q: %w", addr, err)
 	}
-	if !loopbackHost(host) {
-		return fmt.Errorf("--addr %q is not a loopback address: the web interface has no login, so it listens only on this machine (use 127.0.0.1)", addr)
+	if !signIn && !loopbackHost(host) {
+		return fmt.Errorf("--addr %q is not a loopback address: without --auth there is no sign-in, so the web interface listens only on this machine (use 127.0.0.1, or give --auth)", addr)
 	}
 	return nil
 }

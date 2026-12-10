@@ -537,3 +537,46 @@ names the hash over `scenario.yaml` and executable probe inputs, while
 or a `suite.sh` citation therefore changes complete-tree provenance without
 implying that different measurement code ran. Older records have no
 hash-version field and retain the original all-files hash semantics.
+
+## A shared web interface
+
+`testease serve` on its own is for one person on one machine. To let a team
+reach it, give it an auth file:
+
+```text
+testease serve --auth auth.yaml --addr 0.0.0.0:7357 \
+  --tls-cert cert.pem --tls-key key.pem \
+  --runs-dir scenario-runs --scenario-root scenarios
+```
+
+```yaml
+public_url: https://testease.example.com   # the address people type; https
+database_url: postgres://testease@db/testease  # or TESTEASE_DATABASE_URL
+org:
+  id: team
+  domains: [example.com]       # who may sign in at all
+oidc:
+  id: entra                    # appears in the redirect URL
+  issuer: https://login.microsoftonline.com/<tenant>/v2.0
+  client_id: 00000000-0000-0000-0000-000000000000
+  client_secret_file: /etc/testease/oidc-secret   # or TESTEASE_OIDC_CLIENT_SECRET
+  # email_verified_claim: xms_edov   # if the provider names it differently
+  # trust_email: true                # if the provider sends no such claim
+operators: [olga@example.com]  # may judge and start runs
+# session_hours: 12
+# idle_minutes: 60
+```
+
+Register `<public_url>/auth/sso/<oidc id>/callback` as the redirect URL with
+your provider; `serve` prints it at startup. Sign-in cookies are `Secure`, so
+`public_url` must be `https` unless it is `localhost`: either give
+`--tls-cert` and `--tls-key`, or put the server behind a proxy that ends TLS.
+
+The server runs the sign-in tables' migrations in that database at startup,
+and keeps users, role bindings and sessions there, so restarting it signs no
+one out. Anyone whose verified email is in `org.domains` may sign in and read
+every page. Only the emails under `operators` may judge records, check or run
+scenarios, and stop runs; the activity page shows who started each run. Edit
+the list and restart to change it. Runs started from the page use the
+server's own credentials, not the person's, so run it as an account meant for
+that.

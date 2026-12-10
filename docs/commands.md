@@ -60,7 +60,8 @@ the main README for the record layout.
     import     read a run.tsv written before testease into a record.
     targets    the targets standing right now, and how to get onto them.
     serve      the web interface: browse records and start runs in a browser,
-               on 127.0.0.1 only.
+               on 127.0.0.1 only, or for a team with --auth (sign-in through
+               OpenID Connect, kept in Postgres).
 
 ## Exit codes
 

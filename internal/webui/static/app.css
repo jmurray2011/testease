@@ -151,3 +151,13 @@ form.run .hint { grid-column: 2; color: var(--muted); font-size: 12px; margin-to
 .actions { display: flex; gap: 8px; margin-top: 12px; }
 
 .frame { max-width: 100%; border: 1px solid var(--sep); border-radius: 6px; display: block; }
+
+/* Signing in. */
+.signin { max-width: 360px; margin: 18vh auto 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.signin img { width: 56px; height: 56px; }
+.signin h1 { margin: 4px 0 0; font-size: 22px; }
+.signin .button { margin-top: 10px; padding: 9px 22px; }
+#side .account { margin-bottom: 10px; }
+#side .account .email { overflow-wrap: anywhere; font-weight: 600; }
+button.link { background: none; padding: 0; color: var(--primary); font-weight: 400; font-size: 12px; }
+[hidden] { display: none !important; }

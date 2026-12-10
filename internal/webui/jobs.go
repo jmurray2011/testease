@@ -32,7 +32,9 @@ type webJob struct {
 	// Record is the record a judge job reads; a run names its own once it
 	// has started.
 	Record string
-	job    *launch.Job
+	// By is who started it, on a server people sign in to.
+	By  string
+	job *launch.Job
 }
 
 func newJobs() *jobs { return &jobs{} }
@@ -81,6 +83,7 @@ type jobView struct {
 	Kind     string        `json:"kind"`
 	Command  string        `json:"command"`
 	Started  string        `json:"started"`
+	By       string        `json:"by,omitempty"`
 	Done     bool          `json:"done"`
 	Stopping bool          `json:"stopping"`
 	Exit     int           `json:"exit"`
@@ -95,7 +98,7 @@ func (s *Server) view(j *webJob, full bool) jobView {
 	st := j.job.State()
 	v := jobView{
 		ID: j.ID, Title: j.Title, Kind: j.Kind, Command: "testease " + strings.Join(j.Args, " "),
-		Started: j.Started.UTC().Format(time.RFC3339), Done: st.Done, Stopping: st.Stopping,
+		Started: j.Started.UTC().Format(time.RFC3339), By: j.By, Done: st.Done, Stopping: st.Stopping,
 		Exit: st.Exit, Status: st.Status, RunID: st.RunID, Record: j.Record, Steps: []launch.Step{},
 	}
 	if v.Record == "" && st.RunID != "" {
@@ -133,6 +136,10 @@ func (s *Server) stopJob(w http.ResponseWriter, r *http.Request) {
 	j := s.jobs.get(r.PathValue("id"))
 	if j == nil {
 		fail(w, http.StatusNotFound, errors.New("no such job"))
+		return
+	}
+	if !personOf(r.Context()).may(permissionFor(j.Kind)) {
+		fail(w, http.StatusForbidden, errors.New("your account may not stop this"))
 		return
 	}
 	if err := j.job.Stop(); err != nil {
@@ -180,6 +187,11 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, fmt.Errorf("read request: %w", err))
 		return
 	}
+	who := personOf(r.Context())
+	if !who.may(permissionFor(req.Kind)) {
+		fail(w, http.StatusForbidden, fmt.Errorf("your account may not %s here: ask to be made an operator", map[bool]string{true: "judge", false: "start runs"}[req.Kind == "judge"]))
+		return
+	}
 	if s.Testease == "" {
 		fail(w, http.StatusPreconditionFailed, errors.New("no testease binary to start runs with"))
 		return
@@ -189,7 +201,7 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, err)
 		return
 	}
-	j := &webJob{Title: title, Kind: req.Kind, Args: args, Started: time.Now()}
+	j := &webJob{Title: title, Kind: req.Kind, Args: args, Started: time.Now(), By: who.Email}
 	if req.Kind == "judge" {
 		j.Record = req.Path
 	}

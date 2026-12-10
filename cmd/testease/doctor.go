@@ -112,6 +112,7 @@ func doDoctor(cmd *cobra.Command, args []string) error {
 		Params:                overrides,
 		Cells:                 cells,
 		InputBundle:           flagString(cmd, "input-bundle"),
+		InputSources:          inputSources(cmd.Context(), binding),
 		SSMTransferStore:      ssmTransferStore,
 		SSMTransferStoreValid: ssmbackend.ValidTransferStore(ssmTransferStore),
 		SSMInlineMediaLimit:   ssmbackend.InlinePutLimit,

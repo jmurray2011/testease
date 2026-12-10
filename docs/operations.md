@@ -438,9 +438,16 @@ query strings. HTTP is accepted only for localhost object stores:
       public-rpm:
         url: https://example-bucket.s3.amazonaws.com/public/package.rpm
         sha256: sha256:...
+      private-msi:
+        s3: s3://team-inputs/testease/testease-cache/sha256/<hex>
+        sha256: sha256:...
 
     testease doctor my-scenario --input-bundle /staging/inputs.yaml
     testease run    my-scenario --input-bundle /staging/inputs.yaml
+
+An `s3` entry names one private object. It is fetched with the aws CLI and
+the invocation's `--aws-profile` (and `--aws-region`), then checked against
+`sha256` like any other input; without a profile the run refuses it and says so.
 
 ## Driving through a remote daemon
 
@@ -580,3 +587,21 @@ scenarios, and stop runs; the activity page shows who started each run. Edit
 the list and restart to change it. Runs started from the page use the
 server's own credentials, not the person's, so run it as an account meant for
 that.
+
+### Inputs in S3
+
+`testease serve --library s3://bucket/prefix --aws-profile <profile>` keeps
+the files scenarios consume in that bucket. Operators upload them on the
+Inputs page; everyone signed in can see the list. Each upload is stored under
+its SHA-256 at `<prefix>/testease-cache/sha256/<hex>`, the key the SSM transfer
+cache uses, so a library on the transfer store's prefix is also that cache.
+The name, file name, size, uploader and time are a small JSON note under
+`<prefix>/testease-inputs/<name>/`. Notes are never overwritten: uploading a
+name again adds a version and keeps the old one.
+
+The run form lists each of the scenario's `inputs` with the library's uploads,
+choosing the newest upload of the same name. Starting the run writes an input
+bundle of `s3` entries under `<runs-dir>/.testease-web/bundles/` and passes it
+with the server's `--aws-profile` and `--aws-region`, so the record pins the
+exact digest it used and the record page shows it. The server's AWS account
+needs `s3:GetObject`, `s3:PutObject` and `s3:ListBucket` on the prefix.

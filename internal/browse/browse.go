@@ -98,6 +98,8 @@ type Detail struct {
 
 	Hosts    []record.TargetResolved `json:"hosts,omitempty"`
 	StepList []Step                  `json:"step_list,omitempty"`
+	// Inputs are the exact bytes the run consumed, by name and digest.
+	Inputs []record.InputResolved `json:"inputs,omitempty"`
 
 	// CellList is a matrix run's cells, in the order they started. Each is a
 	// record of its own under the parent, where its steps are.
@@ -171,6 +173,10 @@ func read(dir string) Detail {
 		case record.KindTargetResolved:
 			if resolved, err := record.Decode[record.TargetResolved](e); err == nil {
 				d.Hosts = append(d.Hosts, resolved)
+			}
+		case record.KindInputResolved:
+			if in, err := record.Decode[record.InputResolved](e); err == nil {
+				d.Inputs = append(d.Inputs, in)
 			}
 		case record.KindTargetDisposition:
 			if disposition, err := record.Decode[record.TargetDisposition](e); err == nil {

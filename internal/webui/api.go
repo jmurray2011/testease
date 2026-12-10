@@ -188,18 +188,19 @@ func (s *Server) runs(w http.ResponseWriter, _ *http.Request) {
 // detail is one record as its page shows it.
 type detail struct {
 	runRow
-	Parent     string            `json:"parent,omitempty"`
-	Running    bool              `json:"running"`
-	EventsHash string            `json:"events_hash"`
-	Tool       string            `json:"tool"`
-	Runner     string            `json:"runner"`
-	Params     map[string]string `json:"params"`
-	Verdicts   []verdictRow      `json:"verdicts"`
-	CellLines  []string          `json:"cell_verdict_lines,omitempty"`
-	Targets    []targetRow       `json:"targets,omitempty"`
-	Notes      []string          `json:"notes,omitempty"`
-	Steps      []stepRow         `json:"steps"`
-	Matrix     *matrixView       `json:"matrix,omitempty"`
+	Parent     string                 `json:"parent,omitempty"`
+	Running    bool                   `json:"running"`
+	EventsHash string                 `json:"events_hash"`
+	Tool       string                 `json:"tool"`
+	Runner     string                 `json:"runner"`
+	Params     map[string]string      `json:"params"`
+	Inputs     []record.InputResolved `json:"inputs,omitempty"`
+	Verdicts   []verdictRow           `json:"verdicts"`
+	CellLines  []string               `json:"cell_verdict_lines,omitempty"`
+	Targets    []targetRow            `json:"targets,omitempty"`
+	Notes      []string               `json:"notes,omitempty"`
+	Steps      []stepRow              `json:"steps"`
+	Matrix     *matrixView            `json:"matrix,omitempty"`
 }
 
 type verdictRow struct {
@@ -279,6 +280,7 @@ func (s *Server) detail(d browse.Detail) detail {
 		Params:     map[string]string{},
 		Steps:      []stepRow{},
 		Verdicts:   []verdictRow{},
+		Inputs:     d.Inputs,
 	}
 	// A build from a checkout is named by its commit already.
 	if c := d.Tool.Commit; c != "" && c != "unknown" && !strings.HasPrefix(c, strings.TrimSuffix(d.Tool.Version, "-dirty")) {
@@ -550,6 +552,12 @@ type scenarioView struct {
 	Question string      `json:"question"`
 	Problem  string      `json:"problem,omitempty"`
 	Params   []paramView `json:"params"`
+	Inputs   []inputDecl `json:"inputs"`
+}
+
+type inputDecl struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"`
 }
 
 type paramView struct {
@@ -574,7 +582,7 @@ func (s *Server) scenarios(w http.ResponseWriter, _ *http.Request) {
 	}
 	list := make([]scenarioView, 0, len(names))
 	for _, n := range names {
-		sv := scenarioView{Name: n, Params: []paramView{}}
+		sv := scenarioView{Name: n, Params: []paramView{}, Inputs: []inputDecl{}}
 		m, err := scenario.Load(filepath.Join(s.ScenarioRoot, n))
 		if err != nil {
 			sv.Problem = err.Error()
@@ -590,6 +598,10 @@ func (s *Server) scenarios(w http.ResponseWriter, _ *http.Request) {
 			sv.Params = append(sv.Params, pv)
 		}
 		sort.Slice(sv.Params, func(i, j int) bool { return sv.Params[i].Name < sv.Params[j].Name })
+		for name, in := range m.Inputs {
+			sv.Inputs = append(sv.Inputs, inputDecl{Name: name, Kind: in.Kind})
+		}
+		sort.Slice(sv.Inputs, func(i, j int) bool { return sv.Inputs[i].Name < sv.Inputs[j].Name })
 		list = append(list, sv)
 	}
 	out["scenarios"] = list

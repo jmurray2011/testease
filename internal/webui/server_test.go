@@ -215,11 +215,11 @@ func TestAJobIsTheCommandAPersonWouldType(t *testing.T) {
 	s, runs := serve(t)
 	s.ScenarioRoot = "/scenarios"
 
-	_, args, err := s.args(jobRequest{Kind: "judge", Path: runID})
+	_, args, err := s.args(context.Background(), jobRequest{Kind: "judge", Path: runID})
 	if err != nil || strings.Join(args, " ") != "--runs-dir "+runs+" judge "+filepath.Join(runs, runID) {
 		t.Errorf("judge args %v, %v", args, err)
 	}
-	_, args, err = s.args(jobRequest{Kind: "run", Scenario: "hello", Params: map[string]string{"image": "debian:12"}, Matrix: map[string]string{"size": "s,l"}})
+	_, args, err = s.args(context.Background(), jobRequest{Kind: "run", Scenario: "hello", Params: map[string]string{"image": "debian:12"}, Matrix: map[string]string{"size": "s,l"}})
 	want := "--runs-dir " + runs + " --scenario-root /scenarios run hello --output json --progress json --param image=debian:12 --matrix size=s,l"
 	if err != nil || strings.Join(args, " ") != want {
 		t.Errorf("run args\n got %v, %v\nwant %s", args, err, want)
@@ -231,7 +231,7 @@ func TestAJobIsTheCommandAPersonWouldType(t *testing.T) {
 		{Kind: "rm"},
 		{Kind: "run", Scenario: "hello", Extra: "not-a-flag"},
 	} {
-		if _, _, err := s.args(bad); err == nil {
+		if _, _, err := s.args(context.Background(), bad); err == nil {
 			t.Errorf("%+v allowed", bad)
 		}
 	}

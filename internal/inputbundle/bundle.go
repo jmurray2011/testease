@@ -38,8 +38,12 @@ type Descriptor struct {
 }
 
 type Entry struct {
-	Path      string `yaml:"path"`
-	URL       string `yaml:"url,omitempty"`
+	Path string `yaml:"path"`
+	URL  string `yaml:"url,omitempty"`
+	// S3 is a private s3://bucket/key object, fetched with the run's own
+	// AWS credentials (Sources.S3) and verified against SHA256 like any
+	// other input.
+	S3        string `yaml:"s3,omitempty"`
 	SHA256    string `yaml:"sha256"`
 	GitCommit string `yaml:"git_commit,omitempty"`
 }
@@ -56,11 +60,18 @@ type Resolved struct {
 	DescriptorHash string
 }
 
+// Sources fetches inputs that are neither local files nor public URLs.
+type Sources struct {
+	// S3 copies the object at an s3:// URI to a local path. Nil refuses s3
+	// entries, saying what to give instead.
+	S3 func(uri, localPath string) error
+}
+
 // LoadAndStage verifies every input the scenario declares and copies its exact
 // bytes into a content-addressed cache beneath runsDir. Keeping the cache next
 // to the records avoids Docker installations whose mount namespace cannot see
 // the process's /tmp.
-func LoadAndStage(path, runsDir string, required map[string]scenario.Input) (map[string]Resolved, error) {
+func LoadAndStage(path, runsDir string, required map[string]scenario.Input, from Sources) (map[string]Resolved, error) {
 	if len(required) == 0 {
 		if path != "" {
 			return nil, fmt.Errorf("--input-bundle was given, but the scenario declares no inputs")
@@ -104,7 +115,7 @@ func LoadAndStage(path, runsDir string, required map[string]scenario.Input) (map
 		if !ok {
 			return nil, fmt.Errorf("input bundle %s has no entry for scenario input %q", path, name)
 		}
-		resolved, err := stage(base, runsDir, name, want.Kind, entry, descriptorHash)
+		resolved, err := stage(base, runsDir, name, want.Kind, entry, descriptorHash, from)
 		if err != nil {
 			return nil, err
 		}
@@ -113,9 +124,15 @@ func LoadAndStage(path, runsDir string, required map[string]scenario.Input) (map
 	return out, nil
 }
 
-func stage(base, runsDir, name, kind string, entry Entry, descriptorHash string) (Resolved, error) {
-	if (entry.Path == "") == (entry.URL == "") {
-		return Resolved{}, fmt.Errorf("input %q must have exactly one of path or url", name)
+func stage(base, runsDir, name, kind string, entry Entry, descriptorHash string, from Sources) (Resolved, error) {
+	given := 0
+	for _, v := range []string{entry.Path, entry.URL, entry.S3} {
+		if v != "" {
+			given++
+		}
+	}
+	if given != 1 {
+		return Resolved{}, fmt.Errorf("input %q must have exactly one of path, url or s3", name)
 	}
 	expected, err := digest(entry.SHA256)
 	if err != nil {
@@ -126,11 +143,20 @@ func stage(base, runsDir, name, kind string, entry Entry, descriptorHash string)
 	}
 
 	source := entry.URL
-	if source != "" {
+	switch {
+	case entry.S3 != "":
+		source = entry.S3
+		if err := ValidateS3(source); err != nil {
+			return Resolved{}, fmt.Errorf("input %q s3: %w", name, err)
+		}
+		if from.S3 == nil {
+			return Resolved{}, fmt.Errorf("input %q is in S3 (%s); give --aws-profile so testease can fetch it", name, source)
+		}
+	case source != "":
 		if err := validateObjectURL(source); err != nil {
 			return Resolved{}, fmt.Errorf("input %q url: %w", name, err)
 		}
-	} else {
+	default:
 		source = entry.Path
 		if !filepath.IsAbs(source) {
 			source = filepath.Join(base, source)
@@ -166,9 +192,12 @@ func stage(base, runsDir, name, kind string, entry Entry, descriptorHash string)
 			return Resolved{}, fmt.Errorf("replace corrupt cached input %q: %w", name, err)
 		}
 		var copyErr error
-		if entry.URL != "" {
+		switch {
+		case entry.S3 != "":
+			copyErr = fetchVerified(from.S3, source, dir, destination, expected)
+		case entry.URL != "":
 			copyErr = downloadVerified(source, destination, expected)
-		} else {
+		default:
 			copyErr = copyVerified(source, destination, expected)
 		}
 		if copyErr != nil {
@@ -180,7 +209,7 @@ func stage(base, runsDir, name, kind string, entry Entry, descriptorHash string)
 		return Resolved{}, fmt.Errorf("stat staged input %q: %w", name, err)
 	}
 	if kind == "git-archive" {
-		commit, err := gitArchiveCommit(destination)
+		commit, err := GitArchiveCommit(destination)
 		if err != nil {
 			return Resolved{}, fmt.Errorf("input %q: %w", name, err)
 		}
@@ -231,6 +260,36 @@ func downloadVerified(source, destination, expected string) error {
 		return fmt.Errorf("download %s: %s", source, response.Status)
 	}
 	return copyVerifiedReader(response.Body, destination, expected)
+}
+
+// ValidateS3 accepts s3://bucket/key and nothing looser: no query, no
+// fragment, and a key that names an object rather than a prefix.
+func ValidateS3(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return err
+	}
+	if u.Scheme != "s3" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+		strings.Trim(u.Path, "/") == "" || strings.HasSuffix(u.Path, "/") {
+		return fmt.Errorf("use s3://bucket/key naming one object")
+	}
+	return nil
+}
+
+// fetchVerified has the fetcher write beside the cache, then admits the
+// bytes only if they hash to what the descriptor says.
+func fetchVerified(fetch func(uri, localPath string) error, uri, dir, destination, expected string) error {
+	tmp, err := os.CreateTemp(dir, ".fetch-*")
+	if err != nil {
+		return err
+	}
+	tmpName := tmp.Name()
+	_ = tmp.Close()
+	defer func() { _ = os.Remove(tmpName) }()
+	if err := fetch(uri, tmpName); err != nil {
+		return fmt.Errorf("fetch %s: %w", uri, err)
+	}
+	return copyVerified(tmpName, destination, expected)
 }
 
 func digest(raw string) (string, error) {
@@ -301,10 +360,10 @@ func fileHasDigest(path, expected string) (bool, error) {
 	return "sha256:"+hex.EncodeToString(h.Sum(nil)) == expected, nil
 }
 
-// gitArchiveCommit reads the commit Git writes into a tar archive's global
+// GitArchiveCommit reads the commit Git writes into a tar archive's global
 // pax comment. It verifies the archive itself rather than trusting a filename
 // or a second sidecar generated by the same packaging script.
-func gitArchiveCommit(path string) (string, error) {
+func GitArchiveCommit(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err

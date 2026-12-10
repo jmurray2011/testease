@@ -75,6 +75,9 @@ type jobRequest struct {
 	Extra    string            `json:"extra"`
 	// Path is the record a judge job judges.
 	Path string `json:"path"`
+	// Inputs binds each of the scenario's inputs to an upload in the
+	// library, as name@sha256:<hex>.
+	Inputs map[string]string `json:"inputs"`
 }
 
 type jobView struct {
@@ -151,7 +154,7 @@ func (s *Server) stopJob(w http.ResponseWriter, r *http.Request) {
 
 // args builds the command a request asks for: the same flags a person would
 // type, so the run's record is the same as one started at a terminal.
-func (s *Server) args(req jobRequest) (title string, args []string, err error) {
+func (s *Server) args(ctx context.Context, req jobRequest) (title string, args []string, err error) {
 	switch req.Kind {
 	case "judge":
 		dir, err := s.recordDir(req.Path)
@@ -170,12 +173,24 @@ func (s *Server) args(req jobRequest) (title string, args []string, err error) {
 			RunsDir: s.RunsDir, ScenarioRoot: s.ScenarioRoot, Scenario: req.Scenario,
 			Params: req.Params, Matrix: req.Matrix, Target: req.Target, Keep: req.Keep, Extra: req.Extra,
 		}
+		title = "Run " + req.Scenario
 		if req.Kind == "doctor" {
+			title = "Doctor " + req.Scenario
 			args, err = launch.DoctorArgs(r)
-			return "Doctor " + req.Scenario, args, err
+		} else {
+			args, err = launch.RunArgs(r)
 		}
-		args, err = launch.RunArgs(r)
-		return "Run " + req.Scenario, args, err
+		if err != nil {
+			return "", nil, err
+		}
+		bundle, err := s.bundleFor(ctx, req.Inputs)
+		if err != nil {
+			return "", nil, err
+		}
+		if bundle != "" {
+			args = append(args, "--input-bundle", bundle)
+		}
+		return title, append(args, s.awsFlags()...), nil
 	default:
 		return "", nil, fmt.Errorf("unknown job kind %q", req.Kind)
 	}
@@ -196,7 +211,7 @@ func (s *Server) startJob(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusPreconditionFailed, errors.New("no testease binary to start runs with"))
 		return
 	}
-	title, args, err := s.args(req)
+	title, args, err := s.args(r.Context(), req)
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
@@ -252,4 +267,17 @@ func (s *Server) Running() int {
 		}
 	}
 	return n
+}
+
+// awsFlags names the server's AWS account on every run and doctor it starts,
+// so the inputs it lists are the ones the run can fetch.
+func (s *Server) awsFlags() []string {
+	var out []string
+	if s.AWSProfile != "" {
+		out = append(out, "--aws-profile", s.AWSProfile)
+	}
+	if s.AWSRegion != "" {
+		out = append(out, "--aws-region", s.AWSRegion)
+	}
+	return out
 }

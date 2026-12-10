@@ -14,6 +14,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	ssmbackend "github.com/jmurray2011/testease/internal/backend/ssm"
+	"github.com/jmurray2011/testease/internal/library"
 	"github.com/jmurray2011/testease/internal/webauth"
 	"github.com/jmurray2011/testease/internal/webui"
 )
@@ -33,7 +35,10 @@ func serveCmd() *cobra.Command {
 			"With --auth it is a shared server: people sign in through the team's OpenID\n" +
 			"Connect provider, users and sessions are kept in PostgreSQL, and only the\n" +
 			"operators the auth file names may judge records or start runs. Serve it over\n" +
-			"HTTPS, with --tls-cert and --tls-key or behind a proxy that terminates TLS.",
+			"HTTPS, with --tls-cert and --tls-key or behind a proxy that terminates TLS.\n\n" +
+			"With --library s3://bucket/prefix, operators upload the files scenarios\n" +
+			"consume on the Inputs page, and the run form binds each input to one of\n" +
+			"them by SHA-256. Runs fetch them with --aws-profile's account.",
 		Args: cobra.NoArgs,
 		RunE: doServe,
 	}
@@ -41,6 +46,9 @@ func serveCmd() *cobra.Command {
 	cmd.Flags().String("auth", envOr("TESTEASE_SERVE_AUTH", ""), "auth file: sign-in through OIDC, users in PostgreSQL, operators named")
 	cmd.Flags().String("tls-cert", "", "TLS certificate file, to serve HTTPS itself")
 	cmd.Flags().String("tls-key", "", "TLS key file, with --tls-cert")
+	cmd.Flags().String("library", envOr("TESTEASE_LIBRARY", ""), "s3://bucket/prefix to keep uploaded inputs in")
+	cmd.Flags().String("aws-profile", os.Getenv("TESTEASE_AWS_PROFILE"), "AWS profile for the library, passed to the runs started here")
+	cmd.Flags().String("aws-region", os.Getenv("TESTEASE_AWS_REGION"), "AWS region, passed to the runs started here")
 	return cmd
 }
 
@@ -71,7 +79,19 @@ func doServe(cmd *cobra.Command, _ []string) error {
 	if err != nil {
 		return fmt.Errorf("find this testease binary: %w", err)
 	}
-	s := &webui.Server{RunsDir: runsDir, ScenarioRoot: root, Testease: self, Version: toolRef().Version}
+	s := &webui.Server{
+		RunsDir: runsDir, ScenarioRoot: root, Testease: self, Version: toolRef().Version,
+		AWSProfile: flagString(cmd, "aws-profile"), AWSRegion: flagString(cmd, "aws-region"),
+	}
+	if lib := flagString(cmd, "library"); lib != "" {
+		if s.AWSProfile == "" {
+			return errors.New("--library needs --aws-profile (or TESTEASE_AWS_PROFILE): testease will not pick an account for you")
+		}
+		s.Library, err = library.New(lib, ssmbackend.Client{Profile: s.AWSProfile, Region: s.AWSRegion})
+		if err != nil {
+			return err
+		}
+	}
 	if authFile != "" {
 		cfg, err := webauth.LoadConfig(authFile)
 		if err != nil {

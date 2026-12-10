@@ -14,6 +14,7 @@ import (
 	"github.com/jmurray2011/authkit/memstore"
 	"github.com/jmurray2011/authkit/signin"
 
+	"github.com/jmurray2011/testease/internal/library"
 	"github.com/jmurray2011/testease/internal/webauth"
 )
 
@@ -69,7 +70,11 @@ func shared(t *testing.T) (*httptest.Server, func(email string) *http.Client) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{RunsDir: runs, Testease: self, SignIn: &SignIn{
+	lib, err := library.New("s3://team", &library.Folder{Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{RunsDir: runs, Testease: self, Library: lib, SignIn: &SignIn{
 		Handler: h, Path: "/auth/sso/" + string(conn),
 		Email: func(ctx context.Context, sess signin.Session) string {
 			e, _ := email(ctx, sess.OrgID, sess.UserID)
@@ -151,6 +156,12 @@ func TestAViewerReadsButCannotJudgeOrRun(t *testing.T) {
 	if code := call(t, c, http.MethodPost, ts.URL+"/api/jobs", `{"kind":"judge","path":"`+runID+`"}`); code != http.StatusForbidden {
 		t.Errorf("a viewer judged: %d", code)
 	}
+	if code := call(t, c, http.MethodPost, ts.URL+"/api/inputs?name=agent", "bytes"); code != http.StatusForbidden {
+		t.Errorf("a viewer uploaded: %d", code)
+	}
+	if code := call(t, c, http.MethodGet, ts.URL+"/api/inputs", ""); code != http.StatusOK {
+		t.Errorf("a viewer could not list inputs: %d", code)
+	}
 }
 
 func TestAnOperatorNamedInTheConfigMayJudge(t *testing.T) {
@@ -162,6 +173,9 @@ func TestAnOperatorNamedInTheConfigMayJudge(t *testing.T) {
 	}
 	if code := call(t, c, http.MethodPost, ts.URL+"/api/jobs", `{"kind":"judge","path":"`+runID+`"}`); code != http.StatusCreated {
 		t.Errorf("an operator could not judge: %d", code)
+	}
+	if code := call(t, c, http.MethodPost, ts.URL+"/api/inputs?name=agent&filename=agent.msi", "bytes"); code != http.StatusCreated {
+		t.Errorf("an operator could not upload: %d", code)
 	}
 }
 

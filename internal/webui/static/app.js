@@ -77,6 +77,7 @@ const routes = {
   live: pageLive,
   scenarios: pageScenarios,
   scenario: pageScenario,
+  inputs: pageInputs,
   jobs: pageJobs,
   job: pageJob,
   batches: pageBatches,
@@ -244,6 +245,10 @@ async function pageRun(params) {
         h("p", { class: "muted" }, d.matrix ? "Targets are resolved in each cell. Open a cell to see its targets." : "No target recorded.")),
     Object.keys(d.params || {}).length ? h("section", {}, h("h3", {}, "Params"),
       h("dl", { class: "facts" }, Object.entries(d.params).sort().map(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]))) : null,
+    d.inputs && d.inputs.length ? h("section", {}, h("h3", {}, "Inputs"),
+      h("dl", { class: "facts" }, d.inputs.map((i) => [h("dt", {}, "@" + i.name),
+        h("dd", { title: i.requested_path }, h("span", { class: "mono" }, shortSha(i.sha256)), " · " + byteSize(i.size),
+          i.git_commit ? " · commit " + i.git_commit.slice(0, 10) : "", h("div", { class: "muted small mono" }, i.requested_path))]))) : null,
     h("section", {}, h("h3", {}, "Read notes"),
       d.notes && d.notes.length ? d.notes.map((n) => h("p", {}, n)) : h("p", { class: "muted" }, "None. The record read cleanly.")),
   );
@@ -434,6 +439,22 @@ async function pageScenario(params) {
       }
     }
   }
+  const chosen = {};
+  if (s.inputs.length) {
+    const lib = await api("/api/inputs");
+    for (const inp of s.inputs) {
+      const uploads = lib.items.filter((it) => it.name === inp.name).concat(lib.items.filter((it) => it.name !== inp.name));
+      const select = h("select", { id: "i-" + inp.name },
+        h("option", { value: "" }, lib.library ? (uploads.length ? "choose an upload" : "nothing uploaded yet") : "no library on this server"),
+        uploads.map((it) => h("option", { value: it.name + "@" + it.sha256 }, `${it.name} · ${it.filename} · ${shortSha(it.sha256)} · ${new Date(it.at).toLocaleDateString()}`)));
+      // The newest upload of the same name is the likely choice.
+      const same = uploads.find((it) => it.name === inp.name);
+      if (same) select.value = same.name + "@" + same.sha256;
+      chosen[inp.name] = select;
+      append(form, [h("label", { for: "i-" + inp.name, class: "mono" }, "@" + inp.name), select]);
+    }
+    append(form, [h("span", {}), h("span", { class: "hint" }, "Inputs come from the library, fixed by SHA-256. ", h("a", { href: "#/inputs" }, "Upload one"), ".")]);
+  }
   const target = h("input", { type: "text", placeholder: "the scenario's own", id: "target" });
   const keep = h("input", { type: "checkbox", id: "keep" });
   const extra = h("textarea", { id: "extra", placeholder: "--docker-context=remote" });
@@ -447,6 +468,8 @@ async function pageScenario(params) {
     const req = { kind, scenario: name, params: {}, matrix: {}, target: target.value, keep: keep.checked, extra: extra.value };
     for (const [k, el] of Object.entries(fields)) if (!el.disabled && el.value.trim()) req.params[k] = el.value;
     for (const [k, v] of Object.entries(matrix)) if (v) req.matrix[k] = v;
+    const inputs = Object.entries(chosen).filter(([, el]) => el.value);
+    if (inputs.length) req.inputs = Object.fromEntries(inputs.map(([k, el]) => [k, el.value]));
     try {
       const j = await post("/api/jobs", req);
       location.hash = "#/job?" + qs({ id: j.id });
@@ -460,6 +483,73 @@ async function pageScenario(params) {
     me.can_start ? h("div", { class: "actions" }, h("button", { onclick: () => start("doctor") }, "Check with doctor"), h("button", { class: "primary", onclick: () => start("run") }, "Run")) :
       h("div", { class: "message" }, "Only operators can start runs here. Ask to be named an operator in the server's auth file."),
     h("footer", { class: "note" }, "A run started here is the same command you would type, so its record is no different from one started at a terminal."),
+  );
+}
+
+// ----------------------------------------------------------------- Inputs
+
+const shortSha = (sha) => (sha || "").replace(/^sha256:/, "").slice(0, 12);
+function byteSize(n) {
+  const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(1) : n) + " " + units[i];
+}
+
+async function pageInputs() {
+  const data = await api("/api/inputs");
+  if (!data.library) {
+    show(bar(h("h1", {}, "Inputs")), h("div", { class: "message" },
+      "No input library. Start the server with --library s3://bucket/prefix and --aws-profile to keep installers, suites and other inputs in S3."));
+    return;
+  }
+  const status = h("div", {});
+  const name = h("input", { type: "text", id: "in-name", placeholder: "agent-msi", autocomplete: "off", pattern: "[a-z0-9][a-z0-9._-]*" });
+  const file = h("input", { type: "file", id: "in-file", onchange: () => {
+    if (!name.value && file.files[0]) name.value = file.files[0].name.toLowerCase().replace(/\.[^.]*$/, "").replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "");
+  } });
+  const progress = h("progress", { max: 1, value: 0, hidden: true });
+  const upload = () => {
+    const f = file.files[0];
+    if (!f) { fill(status, h("div", { class: "error" }, "Choose a file first.")); return; }
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/inputs?" + qs({ name: name.value.trim(), filename: f.name }));
+    xhr.setRequestHeader("X-Testease", "1");
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    progress.hidden = false;
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) progress.value = e.loaded / e.total; };
+    xhr.onload = () => {
+      progress.hidden = true;
+      let body = {};
+      try { body = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
+      if (xhr.status === 201) { pageInputs(); return; }
+      fill(status, h("div", { class: "error" }, body.error || xhr.statusText || "Upload failed."));
+    };
+    xhr.onerror = () => { progress.hidden = true; fill(status, h("div", { class: "error" }, "Upload failed: the connection was lost.")); };
+    fill(status, h("div", { class: "message" }, `Uploading ${f.name} (${byteSize(f.size)})…`));
+    xhr.send(f);
+  };
+  const names = [...new Set(data.items.map((it) => it.name))];
+  show(
+    bar(h("h1", {}, "Inputs"), h("span", { class: "muted mono" }, data.library)),
+    data.problem ? h("div", { class: "error" }, data.problem) : null,
+    me.can_start ? h("form", { class: "run", onsubmit: (e) => { e.preventDefault(); upload(); } },
+      h("label", { for: "in-file" }, "File"), file,
+      h("label", { for: "in-name" }, "Name"), name,
+      h("span", {}), h("span", { class: "hint" }, "A scenario's input of the same name picks the newest upload by default. Uploading again keeps the old one."),
+      h("span", {}), h("span", {}, h("button", { class: "primary", type: "submit" }, "Upload"), " ", progress)) :
+      h("div", { class: "message" }, "Only operators can upload inputs here."),
+    status,
+    data.items.length ? h("table", { class: "list" },
+      h("thead", {}, h("tr", {}, ["Name", "File", "Size", "SHA-256", "Uploaded", me.sign_in ? "By" : null].filter(Boolean).map((t) => h("th", {}, t)))),
+      h("tbody", {}, data.items.map((it, i) => h("tr", { class: i && data.items[i - 1].name === it.name ? "older" : "" },
+        h("td", { class: "id" }, i && data.items[i - 1].name === it.name ? "" : it.name),
+        h("td", {}, it.filename),
+        h("td", {}, byteSize(it.size)),
+        h("td", { class: "mono", title: it.object }, shortSha(it.sha256), it.git_commit ? h("span", { class: "muted" }, " · commit " + it.git_commit.slice(0, 10)) : null),
+        h("td", {}, new Date(it.at).toLocaleString()),
+        me.sign_in ? h("td", {}, it.by || "—") : null)))) : h("div", { class: "message" }, "Nothing uploaded yet."),
+    h("footer", { class: "note" }, `${names.length} ${names.length === 1 ? "name" : "names"}, ${data.items.length} ${data.items.length === 1 ? "upload" : "uploads"}. Bytes are kept under their SHA-256, so the same file is stored once, and a run's record names the exact bytes it used.`),
   );
 }
 

@@ -27,6 +27,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/jmurray2011/testease/internal/library"
 )
 
 //go:embed static
@@ -45,6 +47,12 @@ type Server struct {
 	// SignIn, when set, makes this a shared server: every API request needs
 	// a signed-in person with the permission for it.
 	SignIn *SignIn
+	// Library, when set, keeps inputs in S3: operators upload them here and
+	// pick them in the run form.
+	Library *library.Library
+	// AWSProfile and AWSRegion are passed to every run and doctor started
+	// here, so they fetch library inputs with the server's account.
+	AWSProfile, AWSRegion string
 
 	jobs *jobs
 }
@@ -74,6 +82,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/live", s.live)
 	mux.HandleFunc("GET /api/frame", s.frame)
 	mux.HandleFunc("GET /api/scenarios", s.scenarios)
+	mux.HandleFunc("GET /api/inputs", s.listInputs)
+	mux.HandleFunc("POST /api/inputs", s.putInput)
 	mux.HandleFunc("GET /api/batches", s.batches)
 	mux.HandleFunc("GET /api/campaigns", s.campaigns)
 	mux.HandleFunc("GET /api/jobs", s.listJobs)

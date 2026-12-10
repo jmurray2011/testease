@@ -39,6 +39,7 @@ func Vars() []Var {
 		{"TESTEASE_SSH_KNOWN_HOSTS", "known_hosts file for SSH hosts", true},
 		{"TESTEASE_SERVE_ADDR", "address testease serve listens on", true},
 		{"TESTEASE_SERVE_AUTH", "auth file that makes testease serve a shared server", true},
+		{"TESTEASE_LIBRARY", "the S3 prefix serve keeps uploaded inputs in", true},
 		{"TESTEASE_DATABASE_URL", "PostgreSQL for the shared server's users and sessions", true},
 		{"TESTEASE_OIDC_CLIENT_SECRET", "the shared server's OIDC client secret", true},
 		{"TESTEASE_LOG_LEVEL", "debug, info, warn or error", true},

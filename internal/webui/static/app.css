@@ -161,3 +161,6 @@ form.run .hint { grid-column: 2; color: var(--muted); font-size: 12px; margin-to
 #side .account .email { overflow-wrap: anywhere; font-weight: 600; }
 button.link { background: none; padding: 0; color: var(--primary); font-weight: 400; font-size: 12px; }
 [hidden] { display: none !important; }
+
+tr.older td { color: var(--muted); }
+progress { vertical-align: middle; width: 200px; }
